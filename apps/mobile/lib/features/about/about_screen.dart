@@ -82,6 +82,11 @@ class AboutScreen extends StatelessWidget {
         const SiteBlackText('compilation de Maulana Rizwanali Palsaniya.'),
         const SiteGap(height: 16),
         const SiteBlackText(
+          'D\'autres textes en gujarati sont proposés par G.R. '
+          'et offerts par l\'A.S.R. (Association Shia Reunion).',
+        ),
+        const SiteGap(height: 16),
+        const SiteBlackText(
           'Que leurs auteurs\n'
           'soient aussi récompensés.',
         ),

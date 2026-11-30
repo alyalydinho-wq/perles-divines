@@ -1,0 +1,17 @@
+[
+  {"phrase": 16, "from": "મુઆમિનીન", "to": "મુઅ્મિનીન", "why": "page 9 : le livre écrit અ avec un virama, pas આ"},
+  {"phrase": 45, "from": "મુઆમિનીન", "to": "મુઅ્મિનીન", "why": "page 23 : même graphie"},
+  {"phrase": 48, "from": "મુઆમિનીન", "to": "મુઅ્મિનીન", "why": "page 25 : même graphie"},
+  {"phrase": 56, "from": "મુઆમિનીન", "to": "મુઅ્મિનીન", "why": "page 30 : même graphie"},
+  {"phrase": 21, "from": "દ્વારા તે તેમને", "to": "દ્વારા તેં તેમને", "why": "page 11 : anusvāra sur તેં perdu"},
+  {"phrase": 27, "from": "દું ડરું", "to": "હું ડરું", "why": "page 14 : હ lu દ"},
+  {"phrase": 29, "from": "એવીઝિલ્લતમાં", "to": "એવી ઝિલ્લતમાં", "why": "page 15 : espace perdue"},
+  {"phrase": 29, "from": "ઇઝઝત", "to": "ઇઝ્ઝત", "why": "page 15 : conjoint ઝ્ઝ"},
+  {"phrase": 30, "from": "ઝિલ્લ તને", "to": "ઝિલ્લતને", "why": "page 16 : espace en trop"},
+  {"phrase": 35, "from": "તુંજ", "to": "તું જ", "why": "page 18 : espace perdue"},
+  {"phrase": 47, "from": "જેટલી સમય", "to": "જેટલો સમય", "why": "page 25 : ો lu ી"},
+  {"phrase": 53, "from": " - ", "to": " — ", "why": "page 28 : tiret long"},
+  {"phrase": 59, "from": "હેમારા", "to": "હે મારા", "why": "page 31 : espace perdue"},
+  {"phrase": 59, "from": " - ", "to": " — ", "why": "page 31 : tiret long"},
+  {"phrase": 60, "from": "આપનીઝિયાર તથી", "to": "આપની ઝિયારતથી", "why": "page 32 : espaces mal placées"}
+]
