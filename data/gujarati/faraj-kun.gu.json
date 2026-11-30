@@ -1,0 +1,105 @@
+{
+  "source": {
+    "file": "Doua_Allahoumma_Koun_Li_Waliyyika_ARBFRGUJ-ASR.pdf",
+    "catalogTitle": "Doua-e-Faraj (Allaahumma Kun Le-Waliyyekal)",
+    "pdf_pages": [
+      1,
+      5
+    ],
+    "layout": "Par phrase : arabe, translittération et traduction françaises, translittération gujarati (vert), traduction gujarati (noir)."
+  },
+  "method": "Lignes noires en police Shruti, taille 14, repérées dans la structure du PDF ; rendu MuPDF 300 dpi ; OCR Tesseract LSTM -l guj avec tessdata_best. raw est l’extraction Unicode fautive, ocr la sortie Tesseract, text le texte relu sur les images.",
+  "blocks": [
+    {
+      "phrase": 1,
+      "pdf_pages": [
+        3
+      ],
+      "role": "body",
+      "text": "અલ્લાહના નામથી, જે અત્યંત કૃપાળુ અને દયાળુ છે.",
+      "ocr": "અલ્લાહના નામથી, જે અત્યંત કૃપાળુ અને દયાળુ છે.",
+      "raw": "અ&લાહના નામથી, 5 અ6યંત :ૃપા= અને દયા= છે.",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p3-738.png"
+      ]
+    },
+    {
+      "phrase": 2,
+      "pdf_pages": [
+        4
+      ],
+      "role": "body",
+      "text": "અય અલ્લાહ! મુહમ્મદ અને આલે મુહમ્મદ પર રહમત નાઝિલ કર.",
+      "ocr": "અય અલ્લાહ! મુહમ્મદ અને આલે મુહમ્મદ પર રહમત નાઝિલ કર.",
+      "raw": "અય અ&લાહ! FુહCમદ અને આલે FુહCમદ પર રહમત ના!ઝલ કર.",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p4-245.png"
+      ]
+    },
+    {
+      "phrase": 3,
+      "pdf_pages": [
+        4
+      ],
+      "role": "body",
+      "text": "અય અલ્લાહ! તારા વલી હુજ્જત બિન હસન (અ.સ.) માટે — તેમના પર અને તેમના બાપદાદાઓ પર તારા દુરૂદ થાય —",
+      "ocr": "અય અલ્લાહ! તારા વલી હુજ્જત બિન હસન (અ.સ.) માટે - તેમના પર અને તેમના બાપદાદાઓ પર તારા દુરૂદ થાય -",
+      "raw": "અય અ&લાહ! તારા વલી AુNજત !બન હસન (અ.સ.) માટU — તેમના પર અને તેમના બાપદાદાઓ પર તારા WુXદ થાય —",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p4-554.png"
+      ]
+    },
+    {
+      "phrase": 4,
+      "pdf_pages": [
+        5
+      ],
+      "role": "body",
+      "text": "આ ઘડીએ અને દરેક ઘડીએ,",
+      "ocr": "આ ઘડીએ અને દરેક ઘડીએ,",
+      "raw": "આ ઘડ1એ અને દરUક ઘડ1એ,",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p5-071.png"
+      ]
+    },
+    {
+      "phrase": 5,
+      "pdf_pages": [
+        5
+      ],
+      "role": "body",
+      "text": "દોસ્ત અને રક્ષક, આગેવાન અને મદદગાર, માર્ગદર્શક અને નિગેહબાન બની જા,",
+      "ocr": "દોસ્ત અને રક્ષક, આગેવાન અને મદદગાર, માર્ગદર્શક અને નિગેહબાન બની જા,",
+      "raw": "દો$ત અને ર_ક, આગેવાન અને મદદગાર, માગaદશaક અને િનગેહબાન બની c,",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p5-299.png"
+      ]
+    },
+    {
+      "phrase": 6,
+      "pdf_pages": [
+        5
+      ],
+      "role": "body",
+      "text": "ત્યાં સુધી કે તું તેમને તારી ઝમીન પર ખુશીથી વસાવે, અને લાંબા સમય સુધી તેમાં તેમને લાભ આપે.",
+      "ocr": "ત્યાં સુધી કે તું તેમને તારી ઝમીન પર ખુશીથી વસાવે, અને લાંબા સમય સુધી તેમાં તેમને લાભ આપે.",
+      "raw": "6યાં Zુધી કU Qું તેમને તાર1 ઝમીન પર hુશીથી વસાવે, અને લાંબા સમય Zુધી તેમાં તેમને લાભ આપે.",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p5-526.png"
+      ]
+    },
+    {
+      "phrase": 7,
+      "pdf_pages": [
+        5
+      ],
+      "role": "body",
+      "text": "તેને વારંવાર, દરેક સમયે પઢવું મુસ્તહબ છે.",
+      "ocr": "તેને વારંવાર, દરેક સમયે પઢવું મુસ્તહબ છે.",
+      "raw": "તેને વારંવાર, દરUક સમયે પઢfું Fુ$તહબ છે.",
+      "crops": [
+        "tmp/gujarati-crops/faraj-kun/p5-651.png"
+      ]
+    }
+  ]
+}
