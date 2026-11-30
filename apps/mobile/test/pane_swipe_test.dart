@@ -190,6 +190,33 @@ void main() {
     expect(find.text(_arabic), findsNothing);
   });
 
+  testWidgets('changer de lecture ne reconstruit pas celles déjà prêtes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    // Laisse le temps de préparer la traduction en coulisse.
+    await tester.pump(const Duration(seconds: 1));
+    List<ListView> lists() => tester
+        .widgetList<ListView>(find.byType(ListView, skipOffstage: false))
+        .toList();
+    final before = lists();
+    expect(before, hasLength(2));
+
+    await tester.fling(find.text(_arabic), const Offset(-250, 0), 1200);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(_french), findsOneWidget);
+
+    // La phonétique s’est ajoutée ; l’arabe et la traduction sont restées
+    // telles quelles, sans rien reconstruire de ce qu’elles montrent.
+    final after = lists();
+    expect(after, hasLength(3));
+    for (final list in before) {
+      expect(after.any((other) => identical(other, list)), isTrue);
+    }
+  });
+
   testWidgets('un geste court, en biais ou sans voisine laisse la lecture', (
     tester,
   ) async {

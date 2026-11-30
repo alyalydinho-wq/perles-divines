@@ -99,7 +99,23 @@ class TextScreen extends StatefulWidget {
 }
 
 class _TextScreenState extends State<TextScreen> {
-  final _scroll = ScrollController();
+  /// Un défilement par lecture, qui la suit toujours : passer d’une lecture à
+  /// l’autre ne change rien à leurs listes.
+  final _scrolls = [for (final _ in TextPane.values) ScrollController()];
+
+  /// Le défilement de la lecture ouverte.
+  ScrollController get _scroll => _scrolls[pane.index];
+
+  /// Lectures déjà construites, rendues telles quelles tant que ce qu’elles
+  /// affichent ne change pas.
+  ///
+  /// Un glissement reconstruit l’écran quand le doigt part, quand il lâche et
+  /// quand la lecture se pose. Reconstruire chaque fois les lectures prêtes
+  /// refaisait tout ce qu’elles ont à l’écran et autour : sur une longue
+  /// sourate, des centaines de mots arabes, un widget chacun, et autant de
+  /// versets traduits. Le glissement en devenait lent, et d’autant plus que
+  /// le texte remplissait l’écran.
+  final Map<TextPane, ({Object look, Widget pane})> _builtPanes = {};
   bool _surahInfoOpen = false;
   double arabicSize = 28;
   double translationSize = 18;
@@ -114,7 +130,9 @@ class _TextScreenState extends State<TextScreen> {
   late TextPane pane;
   int? _jawshanPart;
   List<JawshanTitle> _jawshanTitles = const [];
-  List<GlobalKey> _jawshanKeys = const [];
+
+  /// Repères des cent parties du Jawshan, un jeu par lecture.
+  List<List<GlobalKey>> _jawshanKeys = const [];
 
   @override
   void initState() {
@@ -122,7 +140,10 @@ class _TextScreenState extends State<TextScreen> {
     pane = _openingPane(widget.item);
     unawaited(_loadSizes());
     if (isJawshanKabirId(widget.item.id)) {
-      _jawshanKeys = List<GlobalKey>.generate(100, (_) => GlobalKey());
+      _jawshanKeys = [
+        for (final _ in TextPane.values)
+          List<GlobalKey>.generate(100, (_) => GlobalKey()),
+      ];
       final provided = widget.jawshanTitles;
       if (provided != null) {
         _jawshanTitles = provided;
@@ -143,7 +164,9 @@ class _TextScreenState extends State<TextScreen> {
 
   @override
   void dispose() {
-    _scroll.dispose();
+    for (final scroll in _scrolls) {
+      scroll.dispose();
+    }
     super.dispose();
   }
 
@@ -286,6 +309,7 @@ class _TextScreenState extends State<TextScreen> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final look = _paneLook();
     return Scaffold(
       backgroundColor: context.site.canvas,
       body: Column(
@@ -298,7 +322,7 @@ class _TextScreenState extends State<TextScreen> {
               count: item.onlyOriginalPage ? 1 : _paneCount,
               onSwipe: _selectPane,
               builder: (context, index, role) =>
-                  _pane(item, TextPane.values[index], role),
+                  _keptPane(item, TextPane.values[index], look),
             ),
           ),
           if (_sizeOpen) _textSizeBar(),
@@ -529,13 +553,41 @@ class _TextScreenState extends State<TextScreen> {
     );
   }
 
-  /// Lecture [value]. Seule la lecture ouverte ([PaneRole.current]) tient le
-  /// défilement partagé et les repères du Jawshan ; les voisines en ont un à
-  /// elles.
-  Widget _pane(DevotionalText item, TextPane value, PaneRole role) {
-    final current = role == PaneRole.current;
+  /// Tout ce dont dépend l’affichage des lectures, hormis le texte : si rien
+  /// n’a changé, [_keptPane] rend les lectures déjà construites.
+  Object _paneLook() => (
+    widget.item,
+    widget.originalPage,
+    widget.initialAnchor,
+    arabicSize,
+    translationSize,
+    transliterationSize,
+    gujaratiSize,
+    _surahInfoOpen,
+    _jawshanTitles,
+    context.site,
+    MediaQuery.textScalerOf(context),
+    // Le bas du Jawshan laisse la dernière partie monter en haut de l’écran.
+    isJawshanKabirId(widget.item.id) ? MediaQuery.sizeOf(context).height : 0,
+  );
+
+  /// La lecture [value], reprise telle quelle si [look] n’a pas changé depuis
+  /// qu’elle a été construite. Elle ne dépend pas de sa place dans le
+  /// glissement (ouverte, voisine visible ou prête en coulisse) : en changer
+  /// ne la reconstruit pas.
+  Widget _keptPane(DevotionalText item, TextPane value, Object look) {
+    final kept = _builtPanes[value];
+    if (kept != null && kept.look == look) return kept.pane;
+    final built = _pane(item, value);
+    _builtPanes[value] = (look: look, pane: built);
+    return built;
+  }
+
+  /// Lecture [value], avec son propre défilement et, pour le Jawshan, ses
+  /// propres repères.
+  Widget _pane(DevotionalText item, TextPane value) {
     if (isJawshanKabirId(item.id)) {
-      return _jawshanReading(item, value, current: current);
+      return _jawshanReading(item, value);
     }
     switch (value) {
       case TextPane.arabic:
@@ -546,9 +598,9 @@ class _TextScreenState extends State<TextScreen> {
           }
           return OriginalPageView(
             page: page,
-            controller: current ? _scroll : null,
+            controller: _scrolls[value.index],
             scale: pageTextScale(translationSize),
-            initialAnchor: current ? widget.initialAnchor : null,
+            initialAnchor: widget.initialAnchor,
             arabicStyle: _arabicStyle(),
             contextMenuBuilder: _selectionMenu,
             onLink: (destination) => openPageLink(context, destination),
@@ -559,7 +611,7 @@ class _TextScreenState extends State<TextScreen> {
             _hadith(item.introduction),
             item.arabic,
             const [],
-            current: current,
+            value: value,
             rtl: true,
             surahInfo: item.kind == DevotionalKind.quran
                 ? _surahInfo(item.translation)
@@ -574,7 +626,7 @@ class _TextScreenState extends State<TextScreen> {
           _hadith(item.introduction),
           item.translation,
           item.references,
-          current: current,
+          value: value,
           translationVerses: item.kind == DevotionalKind.quran,
           surahInfo: item.kind == DevotionalKind.quran
               ? _surahInfo(item.translation)
@@ -590,7 +642,7 @@ class _TextScreenState extends State<TextScreen> {
           _hadith(item.introduction),
           item.transliteration,
           const [],
-          current: current,
+          value: value,
           verses: true,
         );
       case TextPane.gujarati:
@@ -601,7 +653,7 @@ class _TextScreenState extends State<TextScreen> {
           '',
           item.gujarati,
           const [],
-          current: current,
+          value: value,
           gujarati: true,
         );
     }
@@ -683,7 +735,7 @@ class _TextScreenState extends State<TextScreen> {
     String? introduction,
     String body,
     List<String> references, {
-    bool current = true,
+    required TextPane value,
     bool rtl = false,
     bool verses = false,
     bool translationVerses = false,
@@ -720,7 +772,7 @@ class _TextScreenState extends State<TextScreen> {
         contextMenuBuilder: _selectionMenu,
         child: LayoutBuilder(
           builder: (context, box) => ListView(
-            controller: current ? _scroll : null,
+            controller: _scrolls[value.index],
             primary: false,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
@@ -945,10 +997,11 @@ class _TextScreenState extends State<TextScreen> {
   }
 
   void _revealJawshanPart(int number) {
-    if (number < 1 || number > _jawshanKeys.length) return;
+    if (_jawshanKeys.isEmpty || number < 1 || number > 100) return;
     setState(() => _jawshanPart = number);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _jawshanKeys[number - 1].currentContext;
+      // Les repères de la lecture ouverte, une fois le changement fait.
+      final target = _jawshanKeys[pane.index][number - 1].currentContext;
       if (target == null || !mounted) return;
       Scrollable.ensureVisible(target, duration: Duration.zero, alignment: 0);
     });
@@ -960,11 +1013,7 @@ class _TextScreenState extends State<TextScreen> {
     TextPane.gujarati => gujaratiSize,
   };
 
-  Widget _jawshanReading(
-    DevotionalText item,
-    TextPane value, {
-    required bool current,
-  }) {
+  Widget _jawshanReading(DevotionalText item, TextPane value) {
     final hadith = jawshanHadith(_hadith(item.introduction));
     final headerSize = _jawshanHeaderSize(value);
     final List<String> blocks;
@@ -977,7 +1026,7 @@ class _TextScreenState extends State<TextScreen> {
       case TextPane.translation:
         final parsed = parseJawshanTranslation(item.translation);
         if (parsed == null) {
-          return _fallbackJawshan(item, value, current: current);
+          return _fallbackJawshan(item, value);
         }
         preamble = parsed.preamble;
         blocks = parsed.parts;
@@ -986,12 +1035,12 @@ class _TextScreenState extends State<TextScreen> {
           '',
           item.gujarati,
           const [],
-          current: current,
+          value: value,
           gujarati: true,
         );
     }
-    if (blocks.length != 100 || _jawshanKeys.length != 100) {
-      return _fallbackJawshan(item, value, current: current);
+    if (blocks.length != 100 || _jawshanKeys.isEmpty) {
+      return _fallbackJawshan(item, value);
     }
     return ColoredBox(
       color: context.site.canvas,
@@ -999,7 +1048,7 @@ class _TextScreenState extends State<TextScreen> {
         contextMenuBuilder: _selectionMenu,
         child: SingleChildScrollView(
           key: const Key('jawshan-reading'),
-          controller: current ? _scroll : null,
+          controller: _scrolls[value.index],
           primary: false,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           // Le défilement déplace le texte déjà dessiné au lieu de redessiner
@@ -1048,7 +1097,7 @@ class _TextScreenState extends State<TextScreen> {
                       thickness: 1,
                       color: context.site.softRule,
                     ),
-                  _jawshanHeader(i + 1, headerSize, current: current),
+                  _jawshanHeader(i + 1, headerSize, _jawshanKeys[value.index]),
                   ..._jawshanBody(blocks[i], headerSize, value),
                 ],
                 // Laisse la dernière partie atteindre le haut de l’écran.
@@ -1061,38 +1110,34 @@ class _TextScreenState extends State<TextScreen> {
     );
   }
 
-  Widget _fallbackJawshan(
-    DevotionalText item,
-    TextPane value, {
-    required bool current,
-  }) {
+  Widget _fallbackJawshan(DevotionalText item, TextPane value) {
     final hadith = _hadith(item.introduction);
     return switch (value) {
       TextPane.arabic => _reading(
         hadith,
         item.arabic,
         const [],
-        current: current,
+        value: value,
         rtl: true,
       ),
       TextPane.translation => _reading(
         hadith,
         item.translation,
         item.references,
-        current: current,
+        value: value,
       ),
       TextPane.transliteration => _reading(
         hadith,
         item.transliteration,
         const [],
-        current: current,
+        value: value,
         verses: true,
       ),
       TextPane.gujarati => _reading(
         '',
         item.gujarati,
         const [],
-        current: current,
+        value: value,
         gujarati: true,
       ),
     };
@@ -1137,12 +1182,12 @@ class _TextScreenState extends State<TextScreen> {
     );
   }
 
-  Widget _jawshanHeader(int number, double size, {required bool current}) {
+  Widget _jawshanHeader(int number, double size, List<GlobalKey> keys) {
     final french = _jawshanFrench(number);
     return Padding(
-      // Les repères de la table ne vont qu’à la lecture ouverte : une clé
-      // globale ne peut être qu’à un endroit.
-      key: current ? _jawshanKeys[number - 1] : null,
+      // Chaque lecture a ses repères : une clé globale ne peut être qu’à un
+      // endroit, et la table d’une lecture mène à ses propres parties.
+      key: keys[number - 1],
       padding: const EdgeInsets.only(top: 18, bottom: 16),
       child: Column(
         children: [
