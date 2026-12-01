@@ -7,7 +7,7 @@ import 'package:perles_divines/ui/site.dart';
 
 const _arabic = 'بِسْمِ اللّٰهِ';
 const _french = 'Au nom d’Allàh, le Tout Miséricordieux.';
-const _latin = 'BISMILLAHIR RAHMANIR RAHEEM';
+const _latin = 'Bismillahir rahmanir raheem';
 
 const _item = DevotionalText(
   id: 'ziyarat-1',
@@ -21,11 +21,7 @@ const _item = DevotionalText(
 );
 
 Widget _app() => MaterialApp(
-  home: TextScreen(
-    item: _item,
-    favorite: false,
-    onFavorite: () async {},
-  ),
+  home: TextScreen(item: _item, favorite: false, onFavorite: () async {}),
 );
 
 void main() {

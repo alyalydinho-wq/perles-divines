@@ -11,6 +11,7 @@ import 'package:perles_divines/core/store.dart';
 import 'package:perles_divines/features/catalog/text_screen.dart';
 import 'package:perles_divines/features/duas/dua.dart';
 import 'package:perles_divines/features/player/audio_card.dart';
+import 'package:perles_divines/features/reader/original_page.dart';
 import 'package:perles_divines/ui/site.dart';
 
 void main() {
@@ -119,16 +120,19 @@ void main() {
 
     await tester.tap(find.text('Phonétique'));
     await tester.pumpAndSettle();
-    expect(find.text('BISMILLAHIR RAHMANIR RAHEEM'), findsOneWidget);
+    // La phonétique en majuscules d’une ziyarat s’affiche en minuscules.
+    expect(find.text('Bismillahir rahmanir raheem'), findsOneWidget);
 
     await tester.tap(find.text('Arabe'));
     await tester.pumpAndSettle();
+    // L’arabe de la ziyarat s’ouvre sur sa basmala, centrée comme celle des
+    // sourates.
     final arabic = tester.widget<Text>(find.text('بِسْمِ اللّٰهِ'));
-    expect(arabic.textAlign, TextAlign.right);
+    expect(arabic.key, const Key('quran-basmala'));
+    expect(arabic.textAlign, TextAlign.center);
     expect(arabic.textDirection, TextDirection.rtl);
     expect(arabic.style!.height, lessThan(2.2));
     expect(arabic.style!.fontFamily, 'Indopak');
-    expect(find.byKey(const Key('quran-flow')), findsOneWidget);
     expect(find.byIcon(Icons.settings), findsNothing);
 
     // Sans audio associé, l’en-tête ne propose pas de lecture.
@@ -432,6 +436,99 @@ void main() {
       isNot(TextDecoration.underline),
     );
     expect(find.byKey(const Key('quran-flow')), findsNothing);
+  });
+
+  group('l’arabe d’un doua commence par la basmala', () {
+    const naad = 'نَادِ عَلِيًّا مَظْهَرَ الْعَجَائِبِ';
+    const own = 'بِسْمِ ٱللَّهِ ٱلرَّحْمٰنِ ٱلرَّحِيمِ';
+    const salawat = 'اَللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَ آلِ مُحَمَّدٍ';
+
+    Future<Finder> pumpArabic(
+      WidgetTester tester,
+      String arabic, {
+      DevotionalKind kind = DevotionalKind.dua,
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TextScreen(
+            item: DevotionalText(
+              id: 'dua-basmala',
+              kind: kind,
+              title: 'Doua',
+              arabic: arabic,
+              translation: 'Traduction.',
+              transliteration: 'Phonétique',
+              references: const [],
+              audioIds: const [],
+            ),
+            favorite: false,
+            onFavorite: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return find.byKey(const Key('quran-basmala'));
+    }
+
+    testWidgets('ajoutée en Indopak quand elle manque', (tester) async {
+      final basmala = await pumpArabic(tester, naad);
+      final text = tester.widget<Text>(basmala);
+      expect(text.data, basmalaText);
+      expect(text.style!.fontFamily, 'Indopak');
+      expect(text.textAlign, TextAlign.center);
+      expect(
+        tester.getRect(basmala).bottom,
+        lessThan(tester.getRect(find.byKey(const Key('quran-flow'))).top),
+      );
+    });
+
+    testWidgets('celle du texte prend sa place, sans doublon', (tester) async {
+      final basmala = await pumpArabic(tester, '$own\n$naad');
+      expect(tester.widget<Text>(basmala).data, own);
+      expect(_flowPlain(tester).contains('بِسْمِ'), isFalse);
+      expect(_flowPlain(tester).contains(naad), isTrue);
+    });
+
+    testWidgets('un texte qui la donne après une salawat garde son ordre', (
+      tester,
+    ) async {
+      expect(await pumpArabic(tester, '$salawat\n$own\n$naad'), findsNothing);
+    });
+
+    for (final kind in [DevotionalKind.ziyarat, DevotionalKind.aamal]) {
+      testWidgets('un texte ${kind.name} la reçoit aussi', (tester) async {
+        final basmala = await pumpArabic(tester, naad, kind: kind);
+        expect(tester.widget<Text>(basmala).data, basmalaText);
+      });
+    }
+  });
+
+  test('la basmala précède la première calligraphie d’une page', () {
+    const page = OriginalPage(
+      title: 'Doua',
+      blocks: [
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: 'Titre')],
+        ),
+        ImageBlock(
+          anchors: [],
+          name: 'doua.gif',
+          intrinsicWidth: 480,
+          intrinsicHeight: 600,
+        ),
+      ],
+    );
+    final blocks = withLeadingBasmala(page).blocks;
+    expect(blocks, hasLength(3));
+    final basmala = blocks[1] as ParagraphBlock;
+    expect(basmala.text, basmalaText);
+    expect(basmala.arabic, isTrue);
+    expect(blocks[2], isA<ImageBlock>());
   });
 
   testWidgets('l’arabe d’une ziyarat est justifié de droite à gauche', (
@@ -739,6 +836,85 @@ void main() {
       await tester.pumpAndSettle();
       _expectInfoCard(tester, intro);
       expect(find.text('Naad-e-ali'), findsOneWidget);
+    },
+  );
+
+  test(
+    'la phonétique en majuscules passe en minuscules, une phrase par ligne',
+    () {
+      // La basmala, chaque phrase et la consigne en français ont leur ligne.
+      expect(
+        readableTransliteration(
+          'BISMILLAHIR RAHMANIR RAHEEM YA KARIME,WA ZIDNI. Puis, l’Imam (as) dit : YA ZAL',
+        ),
+        'Bismillahir rahmanir raheem\nYa karime, wa zidni.\n'
+        'Puis, l’Imam (as) dit :\nYa zal',
+      );
+      expect(
+        readableTransliteration('ALLAHUMMA ÇALLI\nWA ALIHI'),
+        'Allahumma çalli\nWa alihi',
+      );
+      // Une abréviation n’est pas une fin de phrase.
+      expect(
+        readableTransliteration('Imam Hussayn (a.s.) On formule. Puis'),
+        'Imam Hussayn (a.s.) On formule.\nPuis',
+      );
+      // Une phonétique déjà en minuscules, ligne par ligne, reste telle quelle.
+      const plain = 'allahumma inni as’aluka\nNaad-e-‘ali';
+      expect(readableTransliteration(plain), plain);
+    },
+  );
+
+  test('un long bloc de salutations est coupé à chaque salutation', () {
+    const names = [
+      'rasoolillaahe',
+      'ameeril momineena',
+      'hujjatal laahe',
+      'nooral laahe',
+      'seraatal laahe',
+    ];
+    final block = [
+      for (final name in names)
+        'ASSALAAMO A\'LAYKA YAA ${name.toUpperCase()} WA RAHMATUL LAAHE',
+    ].join(' ');
+    expect(
+      readableTransliteration('BISMILLAHIR RAHMANIR RAHEEM $block'),
+      [
+        'Bismillahir rahmanir raheem',
+        for (final name in names)
+          'Assalaamo a\'layka yaa $name wa rahmatul laahe',
+      ].join('\n'),
+    );
+    // Un « wa » devant la formule part avec elle.
+    final asking = List.filled(
+      4,
+      'WA AS-ALUKAL AMAANA YAWMA LAA YANFA-U MAALUN WA LAA BANOONUN',
+    ).join(' ');
+    expect(
+      readableTransliteration('ALLAAHUMMA INNEE $asking').split('\n'),
+      hasLength(5),
+    );
+  });
+
+  testWidgets(
+    'la phonétique d’une ziyarat se lit de gauche à droite, en italique',
+    (tester) async {
+      await _pumpReading(
+        tester,
+        _sample(
+          transliteration: 'BISMILLAHIR RAHMANIR RAHEEM',
+          kind: DevotionalKind.ziyarat,
+        ),
+      );
+      await tester.tap(find.text('Phonétique'));
+      await tester.pumpAndSettle();
+      expect(find.text('BISMILLAHIR RAHMANIR RAHEEM'), findsNothing);
+      final line = tester.widget<RichText>(
+        find.text('Bismillahir rahmanir raheem', findRichText: true),
+      );
+      expect(line.textAlign, TextAlign.start);
+      final span = (line.text as TextSpan).children!.single as TextSpan;
+      expect(span.style!.fontStyle, FontStyle.italic);
     },
   );
 
@@ -1356,10 +1532,11 @@ DevotionalText _sample({
   String transliteration = 'Bismillah',
   String gujarati = '',
   String title = 'Texte',
+  DevotionalKind kind = DevotionalKind.dua,
 }) {
   return DevotionalText(
     id: 'texte',
-    kind: DevotionalKind.dua,
+    kind: kind,
     title: title,
     arabic: arabic,
     translation: translation,

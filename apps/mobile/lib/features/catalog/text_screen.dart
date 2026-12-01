@@ -583,6 +583,21 @@ class _TextScreenState extends State<TextScreen> {
     return built;
   }
 
+  OriginalPage? _basmalaSource;
+  OriginalPage? _basmalaPage;
+
+  /// La page d’origine telle que l’onglet Arabe la montre : avec la basmala
+  /// devant la calligraphie quand la page ne l’a pas. Calculée une fois par
+  /// page, pour que la lecture ne voie pas une nouvelle page à chaque fois.
+  OriginalPage _arabicPage(DevotionalText item, OriginalPage page) {
+    if (!item.originalPageLacksBasmala) return page;
+    if (!identical(_basmalaSource, page)) {
+      _basmalaSource = page;
+      _basmalaPage = withLeadingBasmala(page);
+    }
+    return _basmalaPage!;
+  }
+
   /// Lecture [value], avec son propre défilement et, pour le Jawshan, ses
   /// propres repères.
   Widget _pane(DevotionalText item, TextPane value) {
@@ -597,7 +612,7 @@ class _TextScreenState extends State<TextScreen> {
             return _empty('La page d’origine de ce texte est introuvable.');
           }
           return OriginalPageView(
-            page: page,
+            page: _arabicPage(item, page),
             controller: _scrolls[value.index],
             scale: pageTextScale(translationSize),
             initialAnchor: widget.initialAnchor,
@@ -640,7 +655,9 @@ class _TextScreenState extends State<TextScreen> {
         }
         return _reading(
           _hadith(item.introduction),
-          item.transliteration,
+          item.kind == DevotionalKind.quran
+              ? item.transliteration
+              : readableTransliteration(item.transliteration),
           const [],
           value: value,
           verses: true,
@@ -841,7 +858,8 @@ class _TextScreenState extends State<TextScreen> {
               else if (text.isNotEmpty &&
                   rtl &&
                   (widget.item.kind == DevotionalKind.dua ||
-                      widget.item.kind == DevotionalKind.ziyarat) &&
+                      widget.item.kind == DevotionalKind.ziyarat ||
+                      widget.item.kind == DevotionalKind.aamal) &&
                   _arabicScript(text))
                 ..._justifiedArabicChildren(
                   text,
@@ -933,14 +951,17 @@ class _TextScreenState extends State<TextScreen> {
   }
 
   Widget _verseLine(_Line line, double size, {required bool italic}) {
+    // La phonétique des douas, ziyarats et aamals est aérée : plus
+    // d’interligne et un vrai blanc entre deux phrases.
+    final airy = widget.item.kind != DevotionalKind.quran;
     final style = siteText(
       color: context.site.ink,
       fontSize: size,
-      lineHeight: size * 1.35,
+      lineHeight: size * (airy ? 1.5 : 1.35),
     ).copyWith(fontStyle: italic ? FontStyle.italic : FontStyle.normal);
     final number = line.number;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: airy ? size * 0.8 : 10),
       child: Text.rich(
         TextSpan(
           style: style,
@@ -960,11 +981,9 @@ class _TextScreenState extends State<TextScreen> {
             TextSpan(text: line.text),
           ],
         ),
-        // Les versets du Coran se lisent de gauche à droite, comme un texte
-        // suivi ; les autres textes gardent leurs lignes centrées.
-        textAlign: widget.item.kind == DevotionalKind.quran
-            ? TextAlign.start
-            : TextAlign.center,
+        // Versets et phonétique se lisent de gauche à droite, comme un texte
+        // suivi.
+        textAlign: TextAlign.start,
       ),
     );
   }
@@ -1088,6 +1107,17 @@ class _TextScreenState extends State<TextScreen> {
                         fontSize: headerSize,
                         lineHeight: headerSize * 1.4,
                       ),
+                    ),
+                  ),
+                // L’arabe du Jawshan s’ouvre sur la basmala, avant la
+                // première partie.
+                if (value == TextPane.arabic)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 22),
+                    child: _BasmalaLine(
+                      text: basmalaText,
+                      style: _arabicStyle(),
+                      scaler: MediaQuery.textScalerOf(context),
                     ),
                   ),
                 for (var i = 0; i < blocks.length; i++) ...[
@@ -1701,6 +1731,12 @@ List<Widget> _quranArabicChildren(
   ];
 }
 
+/// Arabe d’un doua, d’une ziyarat ou d’un aamal, justifié de droite à gauche.
+///
+/// L’arabe s’ouvre sur la basmala, centrée et soulignée comme celle des
+/// sourates : celle du texte s’il commence par elle, sinon [basmalaText]. Un
+/// texte qui la donne un peu plus bas (une salawat avant, comme le
+/// Hadith-e-Kissa) garde son ordre.
 List<Widget> _justifiedArabicChildren(
   String text,
   TextStyle style,
@@ -1708,13 +1744,34 @@ List<Widget> _justifiedArabicChildren(
   TextScaler scaler,
   double maxWidth,
 ) {
+  final arabicScript = RegExp(r'[\u0600-\u06FF]');
   final blocks = text
       .split(RegExp(r'\n{2,}'))
       .map((block) => block.trim())
-      .where((block) => block.isNotEmpty);
+      .where((block) => block.isNotEmpty)
+      .toList();
+  var opening = -1;
+  var openingText = basmalaText;
+  final first = blocks.indexWhere(arabicScript.hasMatch);
+  if (first >= 0) {
+    final lines = blocks[first].split('\n').map((line) => line.trim()).toList();
+    if (_isBasmala(lines.first)) {
+      opening = first;
+      openingText = lines.first;
+      blocks[first] = lines.skip(1).join('\n').trim();
+    } else if (!lines.take(3).any(_isBasmala)) {
+      opening = first;
+    }
+  }
   return [
-    for (final block in blocks)
-      if (RegExp(r'[\u0600-\u06FF]').hasMatch(block))
+    for (final (index, block) in blocks.indexed) ...[
+      if (index == opening) ...[
+        _BasmalaLine(text: openingText, style: style, scaler: scaler),
+        const SizedBox(height: 18),
+      ],
+      if (block.isEmpty)
+        const SizedBox.shrink()
+      else if (arabicScript.hasMatch(block))
         ..._flowChunks(
           [_Line(block.replaceAll(RegExp(r'\s+'), ' ').trim())],
           style,
@@ -1732,6 +1789,7 @@ List<Widget> _justifiedArabicChildren(
             style: proseStyle,
           ),
         ),
+    ],
   ];
 }
 

@@ -134,9 +134,7 @@ sealed class PageBlock {
     if (json['row'] case final List<dynamic> cells) {
       return RowBlock(
         anchors: anchors,
-        cells: [
-          for (final cell in cells) PageBlock.listFromJson(cell as List),
-        ],
+        cells: [for (final cell in cells) PageBlock.listFromJson(cell as List)],
       );
     }
     if (json.containsKey('hr')) return RuleBlock(anchors);
@@ -246,6 +244,28 @@ class GapBlock extends PageBlock {
   final int halfLines;
 }
 
+/// La basmala telle que la sourate al-Fâtihah l’écrit, pour la police Indopak.
+const basmalaText = 'بِسۡمِ اللهِ الرَّحۡمٰنِ الرَّحِيۡمِ';
+
+/// [page] avec la basmala, en arabe Indopak, juste avant sa première
+/// calligraphie : c’est là que commence le texte arabe.
+OriginalPage withLeadingBasmala(OriginalPage page) {
+  final first = page.blocks.indexWhere((block) => block is ImageBlock);
+  final at = first < 0 ? 0 : first;
+  return OriginalPage(
+    title: page.title,
+    blocks: [
+      ...page.blocks.take(at),
+      const ParagraphBlock(
+        anchors: [],
+        spans: [PageSpan(text: basmalaText)],
+        arabic: true,
+      ),
+      ...page.blocks.skip(at),
+    ],
+  );
+}
+
 /// Où mène un lien d’une page d’origine.
 sealed class PageDestination {
   const PageDestination();
@@ -283,7 +303,10 @@ PageDestination? pageDestination(String link) {
     final id = cut < 0 ? rest : rest.substring(0, cut);
     final anchor = cut < 0 ? null : rest.substring(cut + 1);
     if (id.isEmpty) return null;
-    return OpenCatalogPage(id, anchor == null || anchor.isEmpty ? null : anchor);
+    return OpenCatalogPage(
+      id,
+      anchor == null || anchor.isEmpty ? null : anchor,
+    );
   }
   final uri = Uri.tryParse(link);
   if (uri != null && ['https', 'http', 'mailto'].contains(uri.scheme)) {
@@ -466,8 +489,7 @@ class OriginalPageViewState extends State<OriginalPageView> {
 
   static bool _hasAnchor(PageBlock block) =>
       block.anchors.isNotEmpty ||
-      (block is RowBlock &&
-          block.cells.any((cell) => cell.any(_hasAnchor)));
+      (block is RowBlock && block.cells.any((cell) => cell.any(_hasAnchor)));
 }
 
 class _PageBlockView extends StatelessWidget {
