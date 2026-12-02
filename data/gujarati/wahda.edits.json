@@ -1,0 +1,5 @@
+[
+  {"phrase":1,"from":"૪૨/૨૪ ૧/હ૮/ ઠર કુક્રજ/રે ૪ગ/ઝે રૃ%/૨/ ય? ય૮૧/૨/ ય/જે છે.","to":"દુઆએ વાહદા દર શુક્રવારે, નમાઝે જુમ્આ પછી પઢવામાં આવે છે.","why":"page 2 : l’encadré d’introduction est en italique et l’OCR n’en lit rien ; texte relu sur l’image"},
+  {"phrase":2,"from":"શરૂ કરું છું","to":"શરૂ કરૂં છું","why":"page 2 : le PDF a le même glyphe રૂ dans શરૂ et કરૂં"},
+  {"phrase":7,"from":"ઇઝઝત","to":"ઇઝ્ઝત","why":"page 4 : conjoint ઝ્ઝ lu ઝઝ"}
+]
