@@ -5,6 +5,11 @@ import 'package:perles_divines/features/catalog/text_screen.dart';
 import 'package:perles_divines/features/duas/dua.dart';
 
 void main() {
+  // Lus une seule fois, hors du temps simulé des tests : rootBundle garde la
+  // lecture en cache, et un second test qui l’attendrait depuis sa propre
+  // zone ne la verrait jamais finir.
+  setUpAll(() async => _titles = await loadJawshanTitles());
+
   test('le hadith se sépare de la liste Doua', () {
     const introduction = 'Hadith de test.\n\nDoua - 2\n\nDoua - 100';
     expect(jawshanHadith(introduction), 'Hadith de test.');
@@ -22,8 +27,42 @@ void main() {
     expect(parseJawshanTranslation('1 - seulement.'), isNull);
   });
 
+  test('le gujarati se découpe en ouverture, 100 parties et clôture', () {
+    final parsed = parseJawshanGujarati(_gujarati);
+    expect(parsed, isNotNull);
+    expect(parsed!.opening, ['ઓપનિંગ 1', 'ઓપનિંગ 2']);
+    expect(parsed.titles, hasLength(100));
+    expect(parsed.titles.first, 'હેતુ 1');
+    expect(parsed.parts.last, 'ગુજરાતી 100');
+    expect(parsed.closing, ['અંત']);
+    expect(parseJawshanGujarati('હેતુ\nગુજરાતી'), isNull);
+    // Une partie sans but ou sans texte coupe la suite des 100 parties.
+    expect(
+      parseJawshanGujarati(_gujarati.replaceFirst('હેતુ 7\n', '')),
+      isNull,
+    );
+  });
+
+  testWidgets('l’onglet gujarati sépare aussi les 100 parties', (tester) async {
+    final titles = _titles;
+    await tester.pumpWidget(_app(titles, gujarati: _gujarati));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gujarati'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hadith de test.'), findsNothing);
+    expect(find.text('ઓપનિંગ 1'), findsOneWidget);
+    await _showPart(tester, 100);
+    expect(find.text('હેતુ 100'), findsOneWidget);
+    expect(find.text('ગુજરાતી 100'), findsOneWidget);
+    expect(find.text('Pour guérir la douleur de la cuisse'), findsNothing);
+    expect(find.text('અંત'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('હેતુ 100')).dy, lessThan(180));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('les trois onglets séparent les 100 parties', (tester) async {
-    final titles = await loadJawshanTitles();
+    final titles = _titles;
     expect(titles, hasLength(100));
     await tester.pumpWidget(_app(titles));
     await tester.pumpAndSettle();
@@ -150,7 +189,16 @@ Future<void> _showPart(WidgetTester tester, int number) async {
 double? _fontSize(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text)).style?.fontSize;
 
-Widget _app(List<JawshanTitle> titles) {
+late List<JawshanTitle> _titles;
+
+final _gujarati = [
+  'ઓપનિંગ 1',
+  'ઓપનિંગ 2',
+  for (var i = 1; i <= 100; i++) 'હેતુ $i\nગુજરાતી $i',
+  'અંત',
+].join('\n\n');
+
+Widget _app(List<JawshanTitle> titles, {String gujarati = ''}) {
   final item = DevotionalText(
     id: jawshanKabirId,
     kind: DevotionalKind.dua,
@@ -162,6 +210,7 @@ Widget _app(List<JawshanTitle> titles) {
     introduction: 'Hadith de test.\n\nDoua - 2\n\nDoua - 100',
     references: [],
     audioIds: [],
+    gujarati: gujarati,
   );
   return MaterialApp(
     home: TextScreen(

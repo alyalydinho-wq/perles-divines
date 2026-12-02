@@ -28,6 +28,31 @@ export function parseJawshanTranslation(value) {
   return {preamble: text.slice(0, markers[0].index).trim(), parts};
 }
 
+// Même règle que parseJawshanGujarati dans l'application : une partie tient
+// sur deux lignes ou plus (but de la section, puis texte) ; les paragraphes
+// d'une ligne avant la première forment l'ouverture, ceux après la dernière
+// la clôture.
+export function parseJawshanGujarati(value) {
+  const opening = [];
+  const titles = [];
+  const parts = [];
+  const closing = [];
+  for (const block of jawshanBlocks(value)) {
+    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (lines.length >= 2) {
+      if (closing.length) return null;
+      titles.push(lines[0]);
+      parts.push(lines.slice(1).join(' '));
+    } else if (!parts.length) {
+      opening.push(block);
+    } else {
+      closing.push(block);
+    }
+  }
+  if (parts.length !== 100) return null;
+  return {opening, titles, parts, closing};
+}
+
 function compact(value) {
   return String(value).replace(/\s+/g, ' ').trim();
 }
@@ -84,6 +109,18 @@ export async function checkJawshanParts() {
   }
   if (compact(transliteration.join(' ')) !== compact(item.transliteration)) {
     failures.push('le découpage de la translittération ajoute ou retire du texte');
+  }
+  if (item.gujarati) {
+    const gujarati = parseJawshanGujarati(item.gujarati);
+    if (!gujarati) {
+      failures.push('gujarati : il faut 100 parties à la suite (but, puis texte)');
+    } else {
+      const parts = gujarati.titles.flatMap((title, i) => [title, gujarati.parts[i]]);
+      const rebuilt = [...gujarati.opening, ...parts, ...gujarati.closing].join(' ');
+      if (compact(rebuilt) !== compact(item.gujarati)) {
+        failures.push('le découpage du gujarati ajoute ou retire du texte');
+      }
+    }
   }
   const titles = titlesFile.titles;
   if (!Array.isArray(titles) || titles.length !== 100) {

@@ -61,7 +61,10 @@ function isBlack(color) {
 function pageLines(page) {
   const lines = [];
   let line = null;
-  page.toStructuredText('preserve-whitespace').walk({
+  // Les objets MuPDF vivent dans la mémoire WebAssembly : les libérer à la
+  // main, sinon un long PDF (le Jawshan, 109 pages) la sature.
+  const stext = page.toStructuredText('preserve-whitespace');
+  stext.walk({
     beginLine(bbox) {
       line = { bbox, chars: [], shruti: 0, black: 0, size: 0 };
     },
@@ -88,6 +91,7 @@ function pageLines(page) {
       });
     },
   });
+  stext.destroy();
   lines.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
   return lines;
 }
@@ -158,7 +162,9 @@ for (let pageNo = 1; pageNo <= doc.countPages(); pageNo += 1) {
           mupdf.ColorSpace.DeviceRGB,
           false,
         );
-        pagePng = PNG.sync.read(Buffer.from(pixmap.asPNG()));
+        const png = pixmap.asPNG();
+        pixmap.destroy();
+        pagePng = PNG.sync.read(Buffer.from(png));
       }
       segment.file = path.join(
         cropsDir,
@@ -167,6 +173,7 @@ for (let pageNo = 1; pageNo <= doc.countPages(); pageNo += 1) {
       fs.writeFileSync(segment.file, cropPng(pagePng, segment));
     }
   }
+  page.destroy();
 }
 
 let previous = null;

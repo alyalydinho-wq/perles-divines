@@ -1037,6 +1037,9 @@ class _TextScreenState extends State<TextScreen> {
     final headerSize = _jawshanHeaderSize(value);
     final List<String> blocks;
     var preamble = '';
+    var gujaratiOpening = const <String>[];
+    var gujaratiClosing = const <String>[];
+    List<String>? subtitles;
     switch (value) {
       case TextPane.arabic:
         blocks = jawshanBlocks(item.arabic);
@@ -1050,13 +1053,14 @@ class _TextScreenState extends State<TextScreen> {
         preamble = parsed.preamble;
         blocks = parsed.parts;
       case TextPane.gujarati:
-        return _reading(
-          '',
-          item.gujarati,
-          const [],
-          value: value,
-          gujarati: true,
-        );
+        final parsed = parseJawshanGujarati(item.gujarati);
+        if (parsed == null) {
+          return _fallbackJawshan(item, value);
+        }
+        gujaratiOpening = parsed.opening;
+        gujaratiClosing = parsed.closing;
+        subtitles = parsed.titles;
+        blocks = parsed.parts;
     }
     if (blocks.length != 100 || _jawshanKeys.isEmpty) {
       return _fallbackJawshan(item, value);
@@ -1090,12 +1094,18 @@ class _TextScreenState extends State<TextScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (hadith.isNotEmpty)
+                // Le PDF gujarati ne traduit pas le hadith : l’onglet reste
+                // en gujarati, comme pour les autres textes.
+                if (hadith.isNotEmpty && value != TextPane.gujarati)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: _InfoCard(text: hadith, size: headerSize),
                   ),
                 _jawshanToc(headerSize),
+                if (gujaratiOpening.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  ..._gujaratiParagraphs(gujaratiOpening, headerSize),
+                ],
                 if (preamble.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 16, bottom: 4),
@@ -1127,8 +1137,18 @@ class _TextScreenState extends State<TextScreen> {
                       thickness: 1,
                       color: context.site.softRule,
                     ),
-                  _jawshanHeader(i + 1, headerSize, _jawshanKeys[value.index]),
+                  _jawshanHeader(
+                    i + 1,
+                    headerSize,
+                    _jawshanKeys[value.index],
+                    gujaratiTitle: subtitles?[i],
+                  ),
                   ..._jawshanBody(blocks[i], headerSize, value),
+                ],
+                // Le refrain final du PDF gujarati, après la centième partie.
+                if (gujaratiClosing.isNotEmpty) ...[
+                  Divider(height: 28, thickness: 1, color: context.site.softRule),
+                  ..._gujaratiParagraphs(gujaratiClosing, headerSize),
                 ],
                 // Laisse la dernière partie atteindre le haut de l’écran.
                 SizedBox(height: MediaQuery.sizeOf(context).height * 0.55),
@@ -1139,6 +1159,18 @@ class _TextScreenState extends State<TextScreen> {
       ),
     );
   }
+
+  List<Widget> _gujaratiParagraphs(List<String> paragraphs, double size) => [
+    for (final paragraph in paragraphs)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(
+          paragraph,
+          textAlign: TextAlign.start,
+          style: _gujaratiStyle(size),
+        ),
+      ),
+  ];
 
   Widget _fallbackJawshan(DevotionalText item, TextPane value) {
     final hadith = _hadith(item.introduction);
@@ -1212,8 +1244,15 @@ class _TextScreenState extends State<TextScreen> {
     );
   }
 
-  Widget _jawshanHeader(int number, double size, List<GlobalKey> keys) {
-    final french = _jawshanFrench(number);
+  /// En gujarati, le but de la partie vient du PDF à la place du titre
+  /// français.
+  Widget _jawshanHeader(
+    int number,
+    double size,
+    List<GlobalKey> keys, {
+    String? gujaratiTitle,
+  }) {
+    final subtitle = gujaratiTitle ?? _jawshanFrench(number);
     return Padding(
       // Chaque lecture a ses repères : une clé globale ne peut être qu’à un
       // endroit, et la table d’une lecture mène à ses propres parties.
@@ -1231,16 +1270,18 @@ class _TextScreenState extends State<TextScreen> {
               weight: FontWeight.w700,
             ),
           ),
-          if (french.isNotEmpty) ...[
+          if (subtitle.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              french,
+              subtitle,
               textAlign: TextAlign.center,
-              style: siteText(
-                color: context.site.ink,
-                fontSize: size,
-                lineHeight: size * 1.35,
-              ),
+              style: gujaratiTitle != null
+                  ? _gujaratiStyle(size)
+                  : siteText(
+                      color: context.site.ink,
+                      fontSize: size,
+                      lineHeight: size * 1.35,
+                    ),
             ),
           ],
         ],
@@ -1286,7 +1327,16 @@ class _TextScreenState extends State<TextScreen> {
             ),
         ];
       case TextPane.gujarati:
-        return const [];
+        return [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              block.trim(),
+              textAlign: TextAlign.start,
+              style: _gujaratiStyle(size),
+            ),
+          ),
+        ];
     }
   }
 }

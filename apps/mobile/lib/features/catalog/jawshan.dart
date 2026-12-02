@@ -60,6 +60,62 @@ JawshanTranslation? parseJawshanTranslation(String value) {
   );
 }
 
+class JawshanGujarati {
+  const JawshanGujarati({
+    required this.opening,
+    required this.titles,
+    required this.parts,
+    required this.closing,
+  });
+
+  /// Avant la première partie (basmala, refrain), un paragraphe par élément.
+  final List<String> opening;
+
+  /// But de chaque partie, tel que le PDF l’écrit sous « Section N ».
+  final List<String> titles;
+
+  /// Texte des parties 1 à 100.
+  final List<String> parts;
+
+  /// Après la centième partie (refrain final).
+  final List<String> closing;
+}
+
+/// Le gujarati du catalogue est fait de paragraphes séparés par une ligne
+/// vide. Une partie tient sur deux lignes ou plus : le but de la section,
+/// puis le texte. Les paragraphes d’une ligne avant la première partie
+/// forment l’ouverture, ceux après la dernière la clôture. Il faut 100
+/// parties à la suite ; tout autre découpage renvoie null.
+JawshanGujarati? parseJawshanGujarati(String value) {
+  final opening = <String>[];
+  final titles = <String>[];
+  final parts = <String>[];
+  final closing = <String>[];
+  for (final block in jawshanBlocks(value)) {
+    final lines = block
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (lines.length >= 2) {
+      if (closing.isNotEmpty) return null;
+      titles.add(lines.first);
+      parts.add(lines.skip(1).join(' '));
+    } else if (parts.isEmpty) {
+      opening.add(block);
+    } else {
+      closing.add(block);
+    }
+  }
+  if (parts.length != 100) return null;
+  return JawshanGujarati(
+    opening: opening,
+    titles: titles,
+    parts: parts,
+    closing: closing,
+  );
+}
+
 /// Hadith d’introduction, sans la liste « Doua - N » qui sert de sommaire.
 String jawshanHadith(String introduction) => introduction
     .split(RegExp(r'\n+'))
