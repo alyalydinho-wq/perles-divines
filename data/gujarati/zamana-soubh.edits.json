@@ -1,0 +1,8 @@
+[
+  {"from": "સાહેબુઝૂઝમાન", "to": "સાહેબુઝ્ઝમાન", "why": "pages 2 et 4 : conjoint ઝ્ઝ lu ઝૂઝ"},
+  {"phrase": 5, "from": "ઇઝૂઝતથી", "to": "ઇઝ્ઝતથી", "why": "page 4 : conjoint ઝ્ઝ lu ઝૂઝ"},
+  {"phrase": 2, "from": "(અ.સ.)ને - તેમના", "to": "(અ.સ.)ને — તેમના", "why": "page 2 : tiret long"},
+  {"phrase": 2, "from": "થાય - ઝમીનના", "to": "થાય — ઝમીનના", "why": "page 2 : tiret long"},
+  {"phrase": 7, "from": "બાંધીને” - તારી", "to": "બાંધીને” — તારી", "why": "page 5 : tiret long"},
+  {"phrase": 9, "from": "ત્યાર બાદ", "to": "Accomplir ensuite deux raka‘ats de namâz-é ziyârat.\n\nત્યાર બાદ", "why": "page 6 : l’encadré final donne la consigne en français puis en gujarati"}
+]

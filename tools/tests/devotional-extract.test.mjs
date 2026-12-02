@@ -39,7 +39,7 @@ test('le catalogue embarqué reprend les pages importées et lit l’arabe de du
     await fs.readFile('apps/mobile/assets/content/catalog.json', 'utf8'),
   );
   assert.equal(items.filter(item => item.kind === 'dua').length, 32);
-  assert.equal(items.filter(item => item.kind === 'ziyarat').length, 12);
+  assert.equal(items.filter(item => item.kind === 'ziyarat').length, 13);
   const kumail = items.find(item => item.title === 'Doua-e-Kumayl');
   assert.ok(kumail);
   assert.match(kumail.introduction, /Kumayl/);
@@ -71,4 +71,24 @@ test('Naad-e-Ali et Naad-e-Ali (Kabeer) sont deux textes, chacun avec sa traduct
   assert.equal(lines(kabeer.translation).length, 19);
   assert.match(kabeer.arabic, /اَللّٰهُمَّ صَلِّ عَلٰی مُحَمَّدٍ/);
   assert.match(kabeer.translation, /Allàh me suffit/);
+});
+
+test('la Zyaarat Imame Zamana après le Soubh a ses quatre lectures et finit sur la prière de ziyârat', async () => {
+  const items = JSON.parse(
+    await fs.readFile('apps/mobile/assets/content/catalog.json', 'utf8'),
+  );
+  const ziyarat = items.filter(item => item.kind === 'ziyarat').map(item => item.title);
+  const title = 'Zyaarat Imame Zamana (as) (Après la prière du Soubh)';
+  assert.equal(ziyarat.at(-1), title);
+  const item = items.find(entry => entry.title === title);
+  assert.match(item.introduction, /^Le Saint Prophète \(saw\) a dit :/);
+  assert.match(item.arabic, /^بِسْمِ اللَّهِ/);
+  assert.match(item.arabic, /إِلَى يَوْمِ الْقِيَامَةِ\./);
+  assert.match(item.transliteration, /^Bi-smi-llâhi/);
+  assert.match(item.gujarati, /ત્યાર બાદ ઝિયારતની બે રકાત નમાઝ પઢો\.$/);
+  const rakaat = 'Accomplir ensuite deux raka‘ats de namâz-é ziyârat.';
+  for (const reading of ['arabic', 'translation', 'transliteration']) {
+    assert.ok(item[reading].endsWith(`\n\n${rakaat}`), reading);
+  }
+  assert.ok(item.gujarati.includes(rakaat));
 });
