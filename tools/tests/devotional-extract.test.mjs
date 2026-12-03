@@ -39,7 +39,7 @@ test('le catalogue embarqué reprend les pages importées et lit l’arabe de du
     await fs.readFile('apps/mobile/assets/content/catalog.json', 'utf8'),
   );
   assert.equal(items.filter(item => item.kind === 'dua').length, 32);
-  assert.equal(items.filter(item => item.kind === 'ziyarat').length, 13);
+  assert.equal(items.filter(item => item.kind === 'ziyarat').length, 14);
   const kumail = items.find(item => item.title === 'Doua-e-Kumayl');
   assert.ok(kumail);
   assert.match(kumail.introduction, /Kumayl/);
@@ -79,7 +79,7 @@ test('la Zyaarat Imame Zamana après le Soubh a ses quatre lectures et finit sur
   );
   const ziyarat = items.filter(item => item.kind === 'ziyarat').map(item => item.title);
   const title = 'Zyaarat Imame Zamana (as) (Après la prière du Soubh)';
-  assert.equal(ziyarat.at(-1), title);
+  assert.equal(ziyarat.at(-2), title);
   const item = items.find(entry => entry.title === title);
   assert.match(item.introduction, /^Le Saint Prophète \(saw\) a dit :/);
   assert.match(item.arabic, /^بِسْمِ اللَّهِ/);
@@ -91,4 +91,25 @@ test('la Zyaarat Imame Zamana après le Soubh a ses quatre lectures et finit sur
     assert.ok(item[reading].endsWith(`\n\n${rakaat}`), reading);
   }
   assert.ok(item.gujarati.includes(rakaat));
+});
+
+test('la Zyaarat Oummoul Banine a ses quatre lectures, son encadré et la seconde ziyârat', async () => {
+  const items = JSON.parse(
+    await fs.readFile('apps/mobile/assets/content/catalog.json', 'utf8'),
+  );
+  const ziyarat = items.filter(item => item.kind === 'ziyarat').map(item => item.title);
+  const title = 'Zyaarat Oummoul Banine (as)';
+  assert.equal(ziyarat.at(-1), title);
+  const item = items.find(entry => entry.title === title);
+  assert.match(item.introduction, /^Hazrat Oummoul Banine \(as\), mère de Hazrat ‘Abbâs \(as\)/);
+  assert.match(item.introduction, /Jamâdioul Âkhir de l’an 64 de l’Hégire\.$/);
+  assert.match(item.arabic, /^بِسْمِ اللَّهِ/);
+  assert.match(item.transliteration, /^Bi-smi-llâhi/);
+  const heading = 'Autre zyàrate de Hazrat Oummoul Banine (as) (telle qu’on la trouve dans les livres)';
+  for (const reading of ['arabic', 'translation', 'transliteration', 'gujarati']) {
+    assert.equal(item[reading].split(heading).length, 2, reading);
+  }
+  assert.match(item.gujarati, /ઉમ્મુલ બનીન \(અ\.સ\.\)ની બીજી ઝિયારત/);
+  assert.match(item.arabic, /اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ$/);
+  assert.match(item.gujarati, /અય અલ્લાહ! મુહમ્મદ અને આલે મુહમ્મદ પર રહમત નાઝિલ કર\.$/);
 });
