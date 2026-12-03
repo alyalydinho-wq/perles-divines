@@ -266,6 +266,41 @@ OriginalPage withLeadingBasmala(OriginalPage page) {
   );
 }
 
+/// [page] sans les paragraphes de son [introduction], avec la place où ils
+/// étaient : le texte d’un doua, d’une zyaarat ou d’un aamal les replie sous
+/// un bouton. Ce sont les paragraphes en français, sans lien, posés avant la
+/// première calligraphie, dont le texte est celui de l’introduction. Null si
+/// la page n’en a pas.
+({OriginalPage page, int at})? withoutIntroduction(
+  OriginalPage page,
+  String introduction,
+) {
+  String flat(String value) => value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final intro = flat(introduction);
+  if (intro.isEmpty) return null;
+  final firstImage = page.blocks.indexWhere((block) => block is ImageBlock);
+  final end = firstImage < 0 ? page.blocks.length : firstImage;
+  final removed = <int>{};
+  for (var index = 0; index < end; index++) {
+    final block = page.blocks[index];
+    if (block is! ParagraphBlock || block.arabic) continue;
+    if (block.spans.any((span) => span.link != null)) continue;
+    final text = flat(block.text);
+    if (text.length >= 20 && intro.contains(text)) removed.add(index);
+  }
+  if (removed.isEmpty) return null;
+  return (
+    page: OriginalPage(
+      title: page.title,
+      blocks: [
+        for (var index = 0; index < page.blocks.length; index++)
+          if (!removed.contains(index)) page.blocks[index],
+      ],
+    ),
+    at: removed.first,
+  );
+}
+
 /// Où mène un lien d’une page d’origine.
 sealed class PageDestination {
   const PageDestination();
@@ -381,9 +416,16 @@ class OriginalPageView extends StatefulWidget {
     this.onLink,
     this.arabicStyle,
     this.contextMenuBuilder,
+    this.insert,
+    this.insertAt = 0,
   });
 
   final OriginalPage page;
+
+  /// Posé dans la page juste avant le bloc [insertAt] : l’introduction
+  /// repliée sous son bouton.
+  final Widget? insert;
+  final int insertAt;
   final ScrollController? controller;
   final double scale;
   final String? initialAnchor;
@@ -459,12 +501,17 @@ class OriginalPageViewState extends State<OriginalPageView> {
   @override
   Widget build(BuildContext context) {
     final blocks = widget.page.blocks;
+    final insert = widget.insert;
+    final insertAt = widget.insertAt.clamp(0, blocks.length);
     final list = ListView.builder(
       controller: _scroll,
       primary: false,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      itemCount: blocks.length,
-      itemBuilder: (context, index) {
+      itemCount: blocks.length + (insert == null ? 0 : 1),
+      itemBuilder: (context, row) {
+        if (insert != null && row == insertAt) return insert;
+        // Les clés et les ancres suivent l’ordre des blocs de la page.
+        final index = insert != null && row > insertAt ? row - 1 : row;
         final block = blocks[index];
         final child = _PageBlockView(
           block: block,

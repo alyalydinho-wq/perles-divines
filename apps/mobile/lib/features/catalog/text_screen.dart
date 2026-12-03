@@ -583,20 +583,46 @@ class _TextScreenState extends State<TextScreen> {
     return built;
   }
 
-  OriginalPage? _basmalaSource;
-  OriginalPage? _basmalaPage;
+  OriginalPage? _shownSource;
+  ({OriginalPage page, int? introAt})? _shownPage;
 
-  /// La page d’origine telle que l’onglet Arabe la montre : avec la basmala
-  /// devant la calligraphie quand la page ne l’a pas. Calculée une fois par
-  /// page, pour que la lecture ne voie pas une nouvelle page à chaque fois.
-  OriginalPage _arabicPage(DevotionalText item, OriginalPage page) {
-    if (!item.originalPageLacksBasmala) return page;
-    if (!identical(_basmalaSource, page)) {
-      _basmalaSource = page;
-      _basmalaPage = withLeadingBasmala(page);
+  /// La page d’origine telle que l’onglet Arabe la montre : son introduction
+  /// retirée pour être repliée sous un bouton à la place [introAt], et la
+  /// basmala devant la calligraphie quand la page ne l’a pas. Calculée une
+  /// fois par page, pour que la lecture ne voie pas une nouvelle page à
+  /// chaque fois.
+  ({OriginalPage page, int? introAt}) _arabicPage(
+    DevotionalText item,
+    OriginalPage page,
+  ) {
+    if (!identical(_shownSource, page)) {
+      _shownSource = page;
+      var shown = page;
+      int? at;
+      final folded = _foldsPageIntro(item)
+          ? withoutIntroduction(page, item.introduction)
+          : null;
+      if (folded != null) {
+        shown = folded.page;
+        at = folded.at;
+      }
+      if (item.originalPageLacksBasmala) {
+        final image = shown.blocks.indexWhere((block) => block is ImageBlock);
+        if (at != null && at >= (image < 0 ? 0 : image)) at++;
+        shown = withLeadingBasmala(shown);
+      }
+      _shownPage = (page: shown, introAt: at);
     }
-    return _basmalaPage!;
+    return _shownPage!;
   }
+
+  /// Vrai si l’introduction de la page d’origine se replie. Une page qui est
+  /// à elle seule le texte (sans traduction à part) la garde : elle y annonce
+  /// la liste de ce qui suit.
+  bool _foldsPageIntro(DevotionalText item) =>
+      introLabel(item.kind) != null &&
+      item.hasTranslation &&
+      !introIsInstructions(item.introduction);
 
   /// Lecture [value], avec son propre défilement et, pour le Jawshan, ses
   /// propres repères.
@@ -611,8 +637,20 @@ class _TextScreenState extends State<TextScreen> {
           if (page == null) {
             return _empty('La page d’origine de ce texte est introuvable.');
           }
+          final shown = _arabicPage(item, page);
+          final introAt = shown.introAt;
           return OriginalPageView(
-            page: _arabicPage(item, page),
+            page: shown.page,
+            insert: introAt == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 12),
+                    child: _introBox(
+                      _hadith(item.introduction),
+                      translationSize,
+                    ),
+                  ),
+            insertAt: introAt ?? 0,
             controller: _scrolls[value.index],
             scale: pageTextScale(translationSize),
             initialAnchor: widget.initialAnchor,
@@ -748,6 +786,25 @@ class _TextScreenState extends State<TextScreen> {
     setState(() => _surahInfoOpen = !_surahInfoOpen);
   }
 
+  /// L’introduction d’un texte. Celle d’un doua, d’une zyaarat ou d’un aamal
+  /// se replie, comme les infos d’une sourate, sous « Infos sur le doua »…
+  /// Une introduction faite seulement de consignes (« Dire 3 fois: ») reste
+  /// ouverte : repliée, la lecture perdrait ce qu’il faut faire.
+  Widget _introBox(String intro, double size) {
+    final label = introLabel(widget.item.kind);
+    if (label == null || introIsInstructions(intro)) {
+      return _InfoCard(text: intro, size: size);
+    }
+    return _SurahInfo(
+      open: _surahInfoOpen,
+      onToggle: _toggleSurahInfo,
+      text: intro,
+      size: size,
+      label: label,
+      buttonKey: const Key('text-info'),
+    );
+  }
+
   Widget _reading(
     String? introduction,
     String body,
@@ -833,7 +890,7 @@ class _TextScreenState extends State<TextScreen> {
               if (cardIntro.isNotEmpty && text.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
-                  child: _InfoCard(text: cardIntro, size: proseSize),
+                  child: _introBox(cardIntro, proseSize),
                 )
               else if (cardIntro.isNotEmpty) ...[
                 Text(
@@ -1099,7 +1156,7 @@ class _TextScreenState extends State<TextScreen> {
                 if (hadith.isNotEmpty && value != TextPane.gujarati)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: _InfoCard(text: hadith, size: headerSize),
+                    child: _introBox(hadith, headerSize),
                   ),
                 _jawshanToc(headerSize),
                 if (gujaratiOpening.isNotEmpty) ...[
@@ -1147,7 +1204,11 @@ class _TextScreenState extends State<TextScreen> {
                 ],
                 // Le refrain final du PDF gujarati, après la centième partie.
                 if (gujaratiClosing.isNotEmpty) ...[
-                  Divider(height: 28, thickness: 1, color: context.site.softRule),
+                  Divider(
+                    height: 28,
+                    thickness: 1,
+                    color: context.site.softRule,
+                  ),
                   ..._gujaratiParagraphs(gujaratiClosing, headerSize),
                 ],
                 // Laisse la dernière partie atteindre le haut de l’écran.
@@ -1347,6 +1408,27 @@ class _Line {
   final int? number;
 }
 
+/// Le bouton qui replie l’introduction d’un texte de [kind], ou null quand
+/// elle reste ouverte (Coran, namaz).
+String? introLabel(DevotionalKind kind) => switch (kind) {
+  DevotionalKind.dua => 'Infos sur le doua',
+  DevotionalKind.ziyarat => 'Infos sur la zyaarat',
+  DevotionalKind.aamal => 'Infos sur l’aamal',
+  DevotionalKind.quran || DevotionalKind.namaz => null,
+};
+
+/// Vrai quand [intro] n’est fait que de consignes courtes qui annoncent le
+/// texte (« Dire 3 fois: », « Puis réciter: »), sans rien à raconter.
+bool introIsInstructions(String intro) {
+  final blocks = intro
+      .split(RegExp(r'\n{2,}'))
+      .map((block) => block.trim())
+      .where((block) => block.isNotEmpty)
+      .toList();
+  return blocks.isNotEmpty &&
+      blocks.every((block) => block.endsWith(':') && block.length <= 40);
+}
+
 String? _surahInfo(String translation) {
   final text = translation.trim();
   final start = _surahInfoStart(text);
@@ -1410,7 +1492,8 @@ _ParsedTranslation? _numberedTranslation(String body) {
   return lines.isEmpty ? null : _ParsedTranslation(lines, tail);
 }
 
-/// « Infos sur la sourate » : un bouton encadré qui se déplie sur place.
+/// « Infos sur la sourate », ou l’introduction d’un doua, d’une zyaarat ou
+/// d’un aamal : un bouton encadré qui se déplie sur place.
 /// Les infos glissent vers le bas en apparaissant et repartent de même ; un
 /// appui pendant le mouvement le renverse depuis là où il en est.
 class _SurahInfo extends StatefulWidget {
@@ -1419,6 +1502,8 @@ class _SurahInfo extends StatefulWidget {
     required this.onToggle,
     required this.text,
     required this.size,
+    this.label = 'Infos sur la sourate',
+    this.buttonKey = const Key('surah-info'),
   });
 
   static const duration = Duration(milliseconds: 320);
@@ -1427,6 +1512,8 @@ class _SurahInfo extends StatefulWidget {
   final VoidCallback onToggle;
   final String text;
   final double size;
+  final String label;
+  final Key buttonKey;
 
   @override
   State<_SurahInfo> createState() => _SurahInfoState();
@@ -1494,7 +1581,7 @@ class _SurahInfoState extends State<_SurahInfo>
               borderRadius: BorderRadius.circular(12),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                key: const Key('surah-info'),
+                key: widget.buttonKey,
                 onTap: widget.onToggle,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
@@ -1510,7 +1597,7 @@ class _SurahInfoState extends State<_SurahInfo>
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Infos sur la sourate',
+                            widget.label,
                             style: siteText(
                               color: palette.green,
                               fontSize: 16,

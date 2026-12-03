@@ -531,6 +531,130 @@ void main() {
     expect(blocks[2], isA<ImageBlock>());
   });
 
+  test('l’introduction d’une page d’origine est retirée à sa place', () {
+    const intro =
+        'L’Imam Ja’far Sadiq (a.s.) nous a recommandé de réciter cette invocation.\n\nElle est source de miséricorde.';
+    const page = OriginalPage(
+      title: 'Doua',
+      blocks: [
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: 'Doua-e-Hifz-e-Eimaan')],
+        ),
+        ParagraphBlock(
+          anchors: [],
+          spans: [
+            PageSpan(
+              text: 'L’Imam Ja’far Sadiq (a.s.) nous a recommandé\nde réciter cette invocation.',
+            ),
+          ],
+        ),
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: 'Elle est source de miséricorde.')],
+        ),
+        ImageBlock(
+          anchors: [],
+          name: 'doua.gif',
+          intrinsicWidth: 480,
+          intrinsicHeight: 600,
+        ),
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: 'Elle est source de miséricorde.')],
+        ),
+      ],
+    );
+    final folded = withoutIntroduction(page, intro)!;
+    expect(folded.at, 1);
+    expect(folded.page.blocks, hasLength(3));
+    expect(
+      (folded.page.blocks[0] as ParagraphBlock).text,
+      'Doua-e-Hifz-e-Eimaan',
+    );
+    expect(folded.page.blocks[1], isA<ImageBlock>());
+    // Après la calligraphie, le texte de la page reste tel quel.
+    expect(folded.page.blocks[2], isA<ParagraphBlock>());
+
+    // Un sommaire fait de liens n’est pas une introduction.
+    const links = OriginalPage(
+      title: 'Ramadhan',
+      blocks: [
+        ParagraphBlock(
+          anchors: [],
+          spans: [
+            PageSpan(text: 'Doua lors de la rupture du jeûne', link: '#a'),
+          ],
+        ),
+      ],
+    );
+    expect(
+      withoutIntroduction(links, 'Doua lors de la rupture du jeûne'),
+      isNull,
+    );
+    expect(withoutIntroduction(page, ''), isNull);
+  });
+
+  testWidgets('l’introduction d’une page d’origine se replie en arabe', (
+    tester,
+  ) async {
+    const intro =
+        'Cette invocation est à lire à chaque départ de voyage, avant de partir.';
+    const item = DevotionalText(
+      id: 'doua-safar-voyage',
+      kind: DevotionalKind.dua,
+      title: 'Doua-e-Safar',
+      arabic: '',
+      translation: 'Au nom d’Allàh.',
+      transliteration: 'Bismillah',
+      introduction: intro,
+      pagePath: 'pages/doua-safar-voyage.html',
+      references: [],
+      audioIds: [],
+    );
+    const page = OriginalPage(
+      title: 'Doua-e-Safar',
+      blocks: [
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: 'Doua-e-Safar')],
+        ),
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: intro)],
+        ),
+        ParagraphBlock(
+          anchors: [],
+          spans: [PageSpan(text: 'Suite de la page.')],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TextScreen(
+          item: item,
+          favorite: false,
+          onFavorite: () async {},
+          originalPage: page,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Infos sur le doua'), findsOneWidget);
+    expect(find.textContaining('départ de voyage'), findsNothing);
+    expect(
+      tester.getTopLeft(find.textContaining('Doua-e-Safar').last).dy,
+      lessThan(tester.getTopLeft(find.text('Infos sur le doua')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Infos sur le doua')).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Suite de la page')).dy),
+    );
+    await tester.tap(find.text('Infos sur le doua'));
+    await tester.pumpAndSettle();
+    expect(find.text(intro), findsOneWidget);
+  });
+
   testWidgets('l’arabe d’une ziyarat est justifié de droite à gauche', (
     tester,
   ) async {
@@ -800,7 +924,7 @@ void main() {
   });
 
   testWidgets(
-    'l’introduction d’un doua est encadrée en traduction et en translittération',
+    'l’introduction d’un doua se replie comme les infos d’une sourate',
     (tester) async {
       const intro =
           'En cas de difficulté sérieuse, cet appel à Hazrat Ali (as) est recommandé.';
@@ -825,19 +949,78 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      _expectInfoCard(tester, intro);
+      // Replié au départ : seul le bouton se voit, au-dessus de l’arabe.
+      expect(find.text(intro), findsNothing);
+      expect(find.text('Infos sur le doua'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(const Key('text-info'))),
+        isSemantics(
+          isButton: true,
+          isExpanded: false,
+          hasTapAction: true,
+          label: 'Infos sur le doua',
+        ),
+      );
+      await tester.tap(find.text('Infos sur le doua'));
+      await tester.pumpAndSettle();
+      _expectFoldedInfo(tester, intro);
 
+      // Ouvert dans une lecture, il l’est aussi dans les autres.
       await tester.tap(find.text('Traduction'));
       await tester.pumpAndSettle();
-      _expectInfoCard(tester, intro);
+      _expectFoldedInfo(tester, intro);
       expect(find.text('Faites appel à Ali.'), findsOneWidget);
 
       await tester.tap(find.text('Phonétique'));
       await tester.pumpAndSettle();
-      _expectInfoCard(tester, intro);
+      _expectFoldedInfo(tester, intro);
       expect(find.text('Naad-e-ali'), findsOneWidget);
+
+      await tester.tap(find.text('Infos sur le doua'));
+      await tester.pumpAndSettle();
+      expect(find.text(intro), findsNothing);
     },
   );
+
+  test('le bouton d’introduction dit de quel texte il s’agit', () {
+    expect(introLabel(DevotionalKind.dua), 'Infos sur le doua');
+    expect(introLabel(DevotionalKind.ziyarat), 'Infos sur la zyaarat');
+    expect(introLabel(DevotionalKind.aamal), 'Infos sur l’aamal');
+    expect(introLabel(DevotionalKind.quran), isNull);
+    expect(introLabel(DevotionalKind.namaz), isNull);
+  });
+
+  testWidgets('des consignes seules restent ouvertes au début d’une zyaarat', (
+    tester,
+  ) async {
+    const intro = 'Dire 3 fois:\n\nPuis réciter:';
+    expect(introIsInstructions(intro), isTrue);
+    expect(
+      introIsInstructions(
+        'Il est recommandé de lire cette invocation pour augmenter son savoir et ses connaissances :',
+      ),
+      isFalse,
+    );
+    const item = DevotionalText(
+      id: 'zyaarat-samedi',
+      kind: DevotionalKind.ziyarat,
+      title: 'Zyaarat du Samedi',
+      arabic: 'السَّلَامُ عَلَيْكَ',
+      translation: 'Que la paix soit sur toi.',
+      transliteration: 'Assalamo alayka',
+      introduction: intro,
+      references: [],
+      audioIds: [],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TextScreen(item: item, favorite: false, onFavorite: () async {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Dire 3 fois:'), findsOneWidget);
+    expect(find.text('Infos sur la zyaarat'), findsNothing);
+  });
 
   test(
     'la phonétique en majuscules passe en minuscules, une phrase par ligne',
@@ -1512,7 +1695,9 @@ String _quranPlain(Text flow) {
   return buffer.toString();
 }
 
-void _expectInfoCard(WidgetTester tester, String value) {
+/// L’introduction dépliée, posée dans le cadre du bouton, comme les infos
+/// d’une sourate.
+void _expectFoldedInfo(WidgetTester tester, String value) {
   final text = tester.widget<Text>(find.text(value));
   expect(text.style!.fontStyle, isNot(FontStyle.italic));
   final box = tester.widget<DecoratedBox>(
@@ -1523,7 +1708,11 @@ void _expectInfoCard(WidgetTester tester, String value) {
   final decoration = box.decoration as BoxDecoration;
   expect(decoration.color, const Color(0xFFF7F8F4));
   expect(decoration.borderRadius, BorderRadius.circular(12));
-  expect(decoration.border, Border.all(color: const Color(0xFFD9E3C8)));
+  expect(decoration.border, Border.all(color: siteWhiteButtonBorder));
+  expect(
+    tester.getTopLeft(find.text('Infos sur le doua')).dy,
+    lessThan(tester.getTopLeft(find.text(value)).dy),
+  );
 }
 
 DevotionalText _sample({

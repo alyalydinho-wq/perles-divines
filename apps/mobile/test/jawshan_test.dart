@@ -67,6 +67,10 @@ void main() {
     await tester.pumpWidget(_app(titles));
     await tester.pumpAndSettle();
 
+    // Le hadith se replie sous « Infos sur le doua », comme une sourate.
+    expect(find.text('Hadith de test.'), findsNothing);
+    await tester.tap(find.text('Infos sur le doua'));
+    await tester.pumpAndSettle();
     expect(find.text('Hadith de test.'), findsOneWidget);
     expect(find.byKey(const Key('jawshan-toc-1')), findsOneWidget);
     expect(find.text('Pour surmonter les difficultés'), findsOneWidget);
@@ -143,11 +147,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: TextScreen(
-          item: item,
-          favorite: false,
-          onFavorite: () async {},
-        ),
+        home: TextScreen(item: item, favorite: false, onFavorite: () async {}),
       ),
     );
     await tester.pumpAndSettle();
