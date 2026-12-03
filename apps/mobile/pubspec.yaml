@@ -1,7 +1,7 @@
 name: perles_divines
 description: Perles Divines — lecture et audio hors connexion
 publish_to: none
-version: 0.2.43+2045
+version: 0.2.44+2046
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:

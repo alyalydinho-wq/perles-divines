@@ -88,5 +88,11 @@
     "textId": "a77534e5-1a52-5f6a-8f21-900ac4b2dba8",
     "sourceFile": "audio/naad-e-ali-kabeer.m4a",
     "catalogTitle": "Naad-e-Ali (Kabeer)"
+  },
+  {
+    "audioId": "455cb8dd-9772-583c-b29b-894c442ead6e",
+    "textId": "1ac7ba9b-ef70-56f4-8823-bf8cf41f6e8c",
+    "sourceFile": "audio/ziarat-bibi-oummoul-banine-as.m4a",
+    "catalogTitle": "Zyaarat Oummoul Banine (as)"
   }
 ]

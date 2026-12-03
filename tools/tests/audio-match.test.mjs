@@ -69,6 +69,7 @@ test("le catalogue embarqué relie chaque texte à son audio déjà publié", ()
   linked("Doua-e-Ahad", "Doua-e-Ahad");
   linked("Doua-e-Makarimoul-Akhlak", "Doua-e-Makarimoul-Akhlak");
   linked("Naad-e-Ali (Kabeer)", "Naad-e-Ali (Kabeer)");
+  linked("Zyaarat Oummoul Banine (as)", "Zyaarat Bibi Oummoul Banine as");
   assert.deepEqual(byTitle.get("Naad-e-Ali").audioIds, []);
   const iftetah = byTitle.get("Doua-e-Iftetah");
   assert.deepEqual(
