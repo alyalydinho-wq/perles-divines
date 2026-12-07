@@ -57,6 +57,20 @@ const _arabicLineHeight = 2.06;
 
 const _ayahGold = Color(0xFFC6A15A);
 
+/// Essai : le Coran, les douas et les ziyarats s’écrivent en Alvi
+/// (Al_Mushaf). Les signes propres à la police IndoPak (rukû‘, certains
+/// arrêts), qu’Alvi n’a pas, restent pris dans l’IndoPak. La namaz et les
+/// aamal restent en IndoPak.
+bool usesAlvi(DevotionalText item) => const {
+  DevotionalKind.quran,
+  DevotionalKind.dua,
+  DevotionalKind.ziyarat,
+}.contains(item.kind);
+
+/// Police de l’arabe du texte [item].
+String arabicFontFamily(DevotionalText item) =>
+    usesAlvi(item) ? 'Alvi' : 'Indopak';
+
 /// Les chiffres arabes-indiens (U+0660) d’IndoPak ont une chasse nulle :
 /// ils doivent se poser dans l’ornement ﴿ ﴾, ce que le rendu Flutter ne fait
 /// pas. On retire donc le marqueur du texte et on redessine le numéro.
@@ -752,8 +766,9 @@ class _TextScreenState extends State<TextScreen> {
   );
 
   TextStyle _arabicBaseStyle() => TextStyle(
-    fontFamily: 'Indopak',
+    fontFamily: arabicFontFamily(widget.item),
     fontFamilyFallback: [
+      if (usesAlvi(widget.item)) 'Indopak',
       'Noto Naskh Arabic',
       'Noto Sans Arabic',
       'Traditional Arabic',
@@ -766,8 +781,10 @@ class _TextScreenState extends State<TextScreen> {
   ).copyWith(fontSize: arabicSize);
 
   /// Style arabe unique (Coran, douas, ziyarats…), rendu plus gras par [arabicBoldStyle].
-  TextStyle _arabicStyle() =>
-      arabicBoldStyle(_arabicBaseStyle(), MediaQuery.textScalerOf(context));
+  TextStyle _arabicStyle() {
+    final base = _arabicBaseStyle();
+    return arabicBoldStyle(base, MediaQuery.textScalerOf(context));
+  }
 
   Widget _empty(String message) => Center(
     child: Padding(

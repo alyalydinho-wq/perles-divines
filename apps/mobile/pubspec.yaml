@@ -1,7 +1,7 @@
 name: perles_divines
 description: Perles Divines — lecture et audio hors connexion
 publish_to: none
-version: 0.2.45+5047
+version: 0.2.46+5048
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:
@@ -35,6 +35,9 @@ flutter:
     - family: Indopak
       fonts:
         - asset: assets/fonts/indopak.ttf
+    - family: Alvi
+      fonts:
+        - asset: assets/fonts/Alvi.ttf
     - family: NotoSansGujarati
       fonts:
         - asset: assets/fonts/NotoSansGujarati-Regular.ttf

@@ -132,7 +132,9 @@ void main() {
     expect(arabic.textAlign, TextAlign.center);
     expect(arabic.textDirection, TextDirection.rtl);
     expect(arabic.style!.height, lessThan(2.2));
-    expect(arabic.style!.fontFamily, 'Indopak');
+    expect(arabic.style!.fontFamily, 'Alvi');
+    // Les signes propres à l’IndoPak, qu’Alvi n’a pas, sont pris dans l’IndoPak.
+    expect(arabic.style!.fontFamilyFallback!.first, 'Indopak');
     expect(find.byIcon(Icons.settings), findsNothing);
 
     // Sans audio associé, l’en-tête ne propose pas de lecture.
@@ -262,7 +264,7 @@ void main() {
       expect(flow.textDirection, TextDirection.rtl);
       expect(flow.textWidthBasis, TextWidthBasis.longestLine);
       expect(flow.maxLines, isNull);
-      expect(flow.style!.fontFamily, 'Indopak');
+      expect(flow.style!.fontFamily, 'Alvi');
       expect(flow.style!.height, 2.06);
       expect(flow.style!.decoration, isNot(TextDecoration.underline));
       expect(find.text('\u06F1'), findsOneWidget);
@@ -417,7 +419,7 @@ void main() {
     final word = tester.widget<Text>(find.text('كلمة').first);
     expect(word.textAlign, TextAlign.right);
     expect(word.textDirection, TextDirection.rtl);
-    expect(word.style!.fontFamily, 'Indopak');
+    expect(word.style!.fontFamily, 'Alvi');
     expect(word.style!.decoration, isNot(TextDecoration.underline));
     // Les lignes d’arabe ne sont construites que près de l’écran.
     final position = tester
@@ -474,11 +476,11 @@ void main() {
       return find.byKey(const Key('quran-basmala'));
     }
 
-    testWidgets('ajoutée en Indopak quand elle manque', (tester) async {
+    testWidgets('ajoutée en Alvi quand elle manque', (tester) async {
       final basmala = await pumpArabic(tester, naad);
       final text = tester.widget<Text>(basmala);
       expect(text.data, basmalaText);
-      expect(text.style!.fontFamily, 'Indopak');
+      expect(text.style!.fontFamily, 'Alvi');
       expect(text.textAlign, TextAlign.center);
       expect(
         tester.getRect(basmala).bottom,
@@ -690,7 +692,7 @@ void main() {
     final word = tester.widget<Text>(find.text('كلمة').first);
     expect(word.textAlign, TextAlign.right);
     expect(word.textDirection, TextDirection.rtl);
-    expect(word.style!.fontFamily, 'Indopak');
+    expect(word.style!.fontFamily, 'Alvi');
 
     // Les lignes d’arabe ne sont construites que près de l’écran : la fin
     // du texte n’existe qu’une fois la lecture descendue jusqu’à elle.
@@ -744,7 +746,7 @@ void main() {
     final flow = _flowText(tester);
     final plain = _flowPlain(tester);
     expect(flow.style!.fontSize, 46);
-    expect(flow.style!.fontFamily, 'Indopak');
+    expect(flow.style!.fontFamily, 'Alvi');
     expect(plain, contains(short));
     expect(plain, contains(long));
     expect(
