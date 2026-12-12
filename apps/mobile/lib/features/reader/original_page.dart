@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/navigation.dart';
+import '../../ui/hold_to_copy.dart';
 import '../../ui/site.dart';
 
 /// Pages d’origine du site, converties en blocs par `tools/native-pages.mjs`.
@@ -415,7 +416,6 @@ class OriginalPageView extends StatefulWidget {
     this.initialAnchor,
     this.onLink,
     this.arabicStyle,
-    this.contextMenuBuilder,
     this.insert,
     this.insertAt = 0,
   });
@@ -434,7 +434,6 @@ class OriginalPageView extends StatefulWidget {
   /// Les ancres de la page sont suivies ici.
   final ValueChanged<PageDestination>? onLink;
   final TextStyle? arabicStyle;
-  final SelectableRegionContextMenuBuilder? contextMenuBuilder;
 
   @override
   State<OriginalPageView> createState() => OriginalPageViewState();
@@ -527,11 +526,29 @@ class OriginalPageViewState extends State<OriginalPageView> {
     );
     return ColoredBox(
       color: context.site.canvas,
-      child: SelectionArea(
-        contextMenuBuilder: widget.contextMenuBuilder,
-        child: list,
-      ),
+      child: HoldToCopy(allText: _pageText(blocks), child: list),
     );
+  }
+
+  /// Tout le texte de la page, pour « Copier tout le texte ».
+  static String _pageText(List<PageBlock> blocks) {
+    final parts = <String>[];
+    void collect(PageBlock block) {
+      switch (block) {
+        case ParagraphBlock():
+          final text = block.text.trim();
+          if (text.isNotEmpty) parts.add(text);
+        case RowBlock():
+          for (final cell in block.cells) {
+            cell.forEach(collect);
+          }
+        default:
+          break;
+      }
+    }
+
+    blocks.forEach(collect);
+    return parts.join('\n\n');
   }
 
   static bool _hasAnchor(PageBlock block) =>
@@ -559,13 +576,17 @@ class _PageBlockView extends StatelessWidget {
     final block = this.block;
     switch (block) {
       case ParagraphBlock():
-        return Padding(
-          padding: EdgeInsets.only(bottom: _base * 0.6),
-          child: _Paragraph(
-            block: block,
-            scale: scale,
-            arabicStyle: arabicStyle,
-            onLink: onLink,
+        return copyUnit(
+          text: block.text,
+          label: 'ce paragraphe',
+          child: Padding(
+            padding: EdgeInsets.only(bottom: _base * 0.6),
+            child: _Paragraph(
+              block: block,
+              scale: scale,
+              arabicStyle: arabicStyle,
+              onLink: onLink,
+            ),
           ),
         );
       case ImageBlock():
