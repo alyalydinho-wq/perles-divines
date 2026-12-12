@@ -285,6 +285,24 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('l’appui long s’ouvre même si l’appli était trop occupée', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Traduction'));
+    await tester.pumpAndSettle();
+
+    // Le doigt levé arrive avant que la minuterie ait pu tourner : seule
+    // l’heure des événements dit que l’appui a duré une seconde.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(_french)),
+    );
+    await gesture.up(timeStamp: const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Copier ce paragraphe'), findsOneWidget);
+  });
+
   testWidgets('un appui court, trop long ou qui bouge n’ouvre rien', (
     tester,
   ) async {

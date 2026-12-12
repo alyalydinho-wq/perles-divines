@@ -66,8 +66,10 @@ class HoldToCopy extends StatefulWidget {
 class _HoldToCopyState extends State<HoldToCopy> {
   int? _pointer;
   Offset _start = Offset.zero;
+  Duration _downAt = Duration.zero;
   // Des minuteries plutôt qu’un chronomètre : elles suivent l’horloge des
-  // tests comme celle du téléphone.
+  // tests comme celle du téléphone. L’heure des événements du système sert
+  // de secours quand l’appli, occupée, traite le doigt levé avant elles.
   Timer? _ready;
   Timer? _tooLong;
   bool _armed = false;
@@ -102,6 +104,7 @@ class _HoldToCopyState extends State<HoldToCopy> {
     if (_menuOpen || event.kind == PointerDeviceKind.mouse) return;
     _pointer = event.pointer;
     _start = event.position;
+    _downAt = event.timeStamp;
     _unit = _unitAt(event.position);
     _ready = Timer(kCopyHoldMin, () {
       if (_pointer == null) return;
@@ -118,7 +121,9 @@ class _HoldToCopyState extends State<HoldToCopy> {
 
   void _up(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
-    final ready = _armed && !_expired;
+    final held = event.timeStamp - _downAt;
+    final ready =
+        (_armed || held >= kCopyHoldMin) && !(_expired || held > kCopyHoldMax);
     final unit = _unit;
     _reset();
     if (!ready) return;
