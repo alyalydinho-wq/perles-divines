@@ -31,25 +31,19 @@ void main() {
     expect(lines.last.runs.any((run) => run.number == 73), isTrue);
   });
 
-  test('une ligne pleine n’est justifiée que si ses mots restent proches', () {
-    // Espace normal de 8 px : jusqu’à 12 px entre deux mots, la ligne
-    // s’étire jusqu’au bord ; au-delà, ses mots restent groupés à droite.
-    expect(
-      quranLineStretches(natural: 290, maxWidth: 300, gaps: 5, space: 8),
-      isTrue,
-    );
-    expect(
-      quranLineStretches(natural: 280, maxWidth: 300, gaps: 5, space: 8),
-      isTrue,
-    );
-    expect(
-      quranLineStretches(natural: 250, maxWidth: 300, gaps: 5, space: 8),
-      isFalse,
-    );
-    expect(
-      quranLineStretches(natural: 200, maxWidth: 300, gaps: 0, space: 8),
-      isFalse,
-    );
+  test('les liaisons allongeables vont de la fin du mot vers son début', () {
+    // ب et س se lient à la lettre suivante ; la tatwîl se place après
+    // leurs signes, qui restent sur leur lettre.
+    expect(kashidaSlots('بِسْمِ'), [4, 2]);
+    expect(insertKashidas('بِسْمِ', [4, 2], [2, 0]), 'بِسْــمِ');
+    expect(insertKashidas('بِسْمِ', [4, 2], [1, 1]), 'بِـسْـمِ');
+    // Un alif se lie à la lettre d’avant, jamais à celle d’après.
+    expect(kashidaSlots('قَالَ'), [2]);
+    // Lettres qui ne se lient pas à la suivante : rien à allonger.
+    expect(kashidaSlots('دَارٌ'), isEmpty);
+    // Les ligatures lam-alif et « الله » restent entières.
+    expect(kashidaSlots('لَا'), isEmpty);
+    expect(kashidaSlots('اللّٰهِ'), isEmpty);
   });
 
   test('l’appui long copie le verset entier, même coupé sur deux lignes', () {
@@ -479,7 +473,15 @@ void main() {
       position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
     }
-    expect(find.textContaining('نَادِ', skipOffstage: false), findsWidgets);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            _withoutKashidas(widget.data ?? '').contains('نَادِ'),
+        skipOffstage: false,
+      ),
+      findsWidgets,
+    );
 
     await tester.tap(find.text('Traduction'));
     await tester.pumpAndSettle();
@@ -1724,10 +1726,13 @@ String _flowPlain(WidgetTester tester) {
     find.descendant(of: _flowChunks, matching: find.byType(Text)),
   );
   return texts
-      .map((text) => text.data ?? '')
+      .map((text) => _withoutKashidas(text.data ?? ''))
       .where((value) => value.isNotEmpty)
       .join(' ');
 }
+
+/// Le texte sans les tatwîls ajoutées à l’écran pour remplir les lignes.
+String _withoutKashidas(String text) => text.replaceAll('ـ', '');
 
 String _quranPlain(Text flow) {
   if (flow.textSpan == null) return flow.data ?? '';
