@@ -44,6 +44,12 @@ void main() {
     // Les ligatures lam-alif et « الله » restent entières.
     expect(kashidaSlots('لَا'), isEmpty);
     expect(kashidaSlots('اللّٰهِ'), isEmpty);
+    // Un signe d’arrêt écrit seul reste collé au mot d’avant.
+    expect(quranGlyphWords('اَحۡسَنُ عَمَلًا ؕ وَهُوَ'), [
+      'اَحۡسَنُ',
+      'عَمَلًا ؕ',
+      'وَهُوَ',
+    ]);
     // Une tatwîl déjà écrite dans le texte n’est pas allongée.
     expect(kashidaSlots('ٱللَّـهِ'), isEmpty);
     expect(kashidaSlots('ٱلرَّحْمَـٰنِ'), [7, 2]);
