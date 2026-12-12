@@ -93,6 +93,7 @@ class _OriginalPageScreenState extends State<OriginalPageScreen> {
         children: [
           SiteReaderHeader(
             title: page.title.isEmpty ? 'Perles Divines' : page.title,
+            progress: _scroll,
             onBack: () => Navigator.of(context).maybePop(),
             onHome: () => goToSommaire(context),
             onScrollToTop: () {

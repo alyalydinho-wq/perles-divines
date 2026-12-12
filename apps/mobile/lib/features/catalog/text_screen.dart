@@ -345,6 +345,7 @@ class _TextScreenState extends State<TextScreen> {
       favorite: favorite,
       playing: playing,
       textSizeOpen: _sizeOpen,
+      progress: _scroll,
       onBack: () => Navigator.of(context).maybePop(),
       onHome: () => goToSommaire(context),
       onScrollToTop: _scrollToTop,

@@ -670,7 +670,12 @@ class SiteReaderHeader extends StatelessWidget {
     this.favorite = false,
     this.playing = false,
     this.textSizeOpen = false,
+    this.progress,
   });
+
+  /// Défilement de la lecture ouverte : sa position s’affiche en pourcentage
+  /// à droite de la barre, pour reprendre où l’on s’était arrêté.
+  final ScrollController? progress;
 
   final String title;
   final VoidCallback onBack;
@@ -693,6 +698,9 @@ class SiteReaderHeader extends StatelessWidget {
   static const _iconSlot = 48.0;
   static const _iconMin = 40.0;
   static const _titleMin = 120.0;
+
+  /// Place du pourcentage : « 100 % » y tient.
+  static const _progressWidth = 44.0;
 
   bool get _hasMenu =>
       onHome != null ||
@@ -719,7 +727,11 @@ class SiteReaderHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final slot = _slotFor(constraints.maxWidth);
+                final progress = this.progress;
+                final slot = _slotFor(
+                  constraints.maxWidth -
+                      (progress == null ? 0 : _progressWidth),
+                );
                 final trailing = <Widget>[
                   if (onTextSize != null)
                     _headerButton(
@@ -759,6 +771,11 @@ class SiteReaderHeader extends StatelessWidget {
                       slot: slot,
                     ),
                   if (_hasMenu) _menu(slot),
+                  if (progress != null)
+                    SizedBox(
+                      width: _progressWidth,
+                      child: ReadingProgress(controller: progress),
+                    ),
                 ];
                 return Row(
                   children: [
@@ -930,6 +947,97 @@ class SiteReaderHeader extends StatelessWidget {
 
   double _glyphSize(double slot) =>
       slot >= _iconMin ? 24 : (24 * slot / _iconMin).clamp(20.0, 24.0);
+}
+
+/// Position dans la lecture, en pourcentage : 0 % en haut, 100 % en bas.
+///
+/// Se redessine seul quand on fait défiler, sans reconstruire l’en-tête.
+/// Rien ne s’affiche tant que la lecture n’est pas posée, ni quand elle
+/// tient entière à l’écran.
+class ReadingProgress extends StatefulWidget {
+  const ReadingProgress({super.key, required this.controller});
+  final ScrollController controller;
+
+  @override
+  State<ReadingProgress> createState() => _ReadingProgressState();
+}
+
+class _ReadingProgressState extends State<ReadingProgress> {
+  int? _percent;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_update);
+    _updateAfterLayout();
+  }
+
+  @override
+  void didUpdateWidget(ReadingProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_update);
+      widget.controller.addListener(_update);
+      _update();
+    }
+    // La lecture peut changer de longueur sans défiler (autre lecture,
+    // autre taille) : on relit sa position une fois placée.
+    _updateAfterLayout();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_update);
+    super.dispose();
+  }
+
+  void _updateAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _update();
+    });
+  }
+
+  void _update() {
+    final percent = _read(widget.controller);
+    if (percent != _percent) setState(() => _percent = percent);
+  }
+
+  static int? _read(ScrollController controller) {
+    if (controller.positions.length != 1) return null;
+    final position = controller.position;
+    if (!position.hasContentDimensions || !position.hasPixels) return null;
+    final extent = position.maxScrollExtent - position.minScrollExtent;
+    if (extent <= 0) return null;
+    final ratio = (position.pixels - position.minScrollExtent) / extent;
+    return (ratio * 100).round().clamp(0, 100);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = _percent;
+    if (percent == null) return const SizedBox.shrink();
+    return Semantics(
+      label: 'Position dans la page : $percent %',
+      excludeSemantics: true,
+      // Réduit plutôt que coupé quand le système agrandit le texte.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          // Espace fine insécable : « 12 % » ne se coupe pas.
+          '$percent %',
+          key: const Key('reading-progress'),
+          maxLines: 1,
+          softWrap: false,
+          style: siteText(
+            color: context.site.onGreen,
+            fontSize: 14,
+            lineHeight: 18,
+            weight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SiteTextTabs extends StatelessWidget {

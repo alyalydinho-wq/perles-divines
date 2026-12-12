@@ -333,6 +333,77 @@ void main() {
     expect(find.byIcon(Icons.star_rounded), findsNothing);
   });
 
+  testWidgets('l’en-tête montre la position dans la lecture en pourcentage', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              SiteReaderHeader(
+                title: 'Namaz',
+                progress: scroll,
+                onBack: () {},
+                onFavorite: () {},
+                onHome: () {},
+              ),
+              Expanded(
+                child: ListView(
+                  controller: scroll,
+                  children: [
+                    for (var line = 0; line < 60; line++)
+                      SizedBox(height: 50, child: Text('Ligne $line')),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    String shown() =>
+        tester.widget<Text>(find.byKey(const Key('reading-progress'))).data!;
+    expect(shown(), '0 %');
+
+    scroll.jumpTo(scroll.position.maxScrollExtent / 2);
+    await tester.pump();
+    expect(shown(), '50 %');
+
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pump();
+    expect(shown(), '100 %');
+  });
+
+  testWidgets('une lecture qui tient à l’écran n’affiche pas de pourcentage', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              SiteReaderHeader(title: 'Namaz', progress: scroll, onBack: () {}),
+              Expanded(
+                child: ListView(
+                  controller: scroll,
+                  children: const [Text('Court')],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('reading-progress')), findsNothing);
+  });
+
   testWidgets('les pages intérieures gardent un logo réduit', (tester) async {
     await tester.pumpWidget(_app());
     await _settle(tester);
