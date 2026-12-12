@@ -31,6 +31,27 @@ void main() {
     expect(lines.last.runs.any((run) => run.number == 73), isTrue);
   });
 
+  test('une ligne pleine n’est justifiée que si ses mots restent proches', () {
+    // Espace normal de 8 px : jusqu’à 12 px entre deux mots, la ligne
+    // s’étire jusqu’au bord ; au-delà, ses mots restent groupés à droite.
+    expect(
+      quranLineStretches(natural: 290, maxWidth: 300, gaps: 5, space: 8),
+      isTrue,
+    );
+    expect(
+      quranLineStretches(natural: 280, maxWidth: 300, gaps: 5, space: 8),
+      isTrue,
+    );
+    expect(
+      quranLineStretches(natural: 250, maxWidth: 300, gaps: 5, space: 8),
+      isFalse,
+    );
+    expect(
+      quranLineStretches(natural: 200, maxWidth: 300, gaps: 0, space: 8),
+      isFalse,
+    );
+  });
+
   test('deux versets courts restent sur la même ligne', () {
     const style = TextStyle(fontSize: 28, height: 2.06);
     final lines = layoutQuranLines(
@@ -390,7 +411,7 @@ void main() {
   ) async {
     const first = 'نَادِ عَلِيًّا مَظْهَرَ الْعَجَائِبِ';
     const second = 'تَجِدْهُ عَوْنًا لَكَ فِي النَّوَائِبِ';
-    final words = List.filled(40, 'كلمة').join(' ');
+    final words = List.filled(40, 'ك').join(' ');
     final item = DevotionalText(
       id: 'dua-naad',
       kind: DevotionalKind.dua,
@@ -416,7 +437,7 @@ void main() {
     final line = tester.getRect(find.byKey(const ValueKey('quran-line-0')));
     expect(line.left, closeTo(flow.left, 1));
     expect(line.right, closeTo(flow.right, 1));
-    final word = tester.widget<Text>(find.text('كلمة').first);
+    final word = tester.widget<Text>(find.text('ك').first);
     expect(word.textAlign, TextAlign.right);
     expect(word.textDirection, TextDirection.rtl);
     expect(word.style!.fontFamily, 'Alvi');
@@ -661,7 +682,7 @@ void main() {
     tester,
   ) async {
     const instruction = 'Réciter 100 fois :';
-    final words = List.filled(40, 'كلمة').join(' ');
+    final words = List.filled(160, 'ك').join(' ');
     final item = DevotionalText(
       id: 'ziyarat-ashura',
       kind: DevotionalKind.ziyarat,
@@ -689,7 +710,7 @@ void main() {
     );
     expect(line.left, closeTo(flow.left, 1));
     expect(line.right, closeTo(flow.right, 1));
-    final word = tester.widget<Text>(find.text('كلمة').first);
+    final word = tester.widget<Text>(find.text('ك').first);
     expect(word.textAlign, TextAlign.right);
     expect(word.textDirection, TextDirection.rtl);
     expect(word.style!.fontFamily, 'Alvi');
@@ -763,7 +784,7 @@ void main() {
   });
 
   testWidgets('une ligne pleine atteint le bord gauche', (tester) async {
-    final words = List.filled(40, 'كلمة').join(' ');
+    final words = List.filled(40, 'ك').join(' ');
     final item = DevotionalText(
       id: 'quran-justify',
       kind: DevotionalKind.quran,

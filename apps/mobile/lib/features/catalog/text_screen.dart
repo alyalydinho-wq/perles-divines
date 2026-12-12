@@ -2157,8 +2157,18 @@ class _QuranVisualLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fontSize = style.fontSize ?? 28;
-    final content = math.min(maxWidth, _runsWidth(runs, style, scaler));
-    final justified = fill ? _justifiedGlyphs() : null;
+    final natural = _runsWidth(runs, style, scaler);
+    final content = math.min(maxWidth, natural);
+    var justified = fill ? _justifiedGlyphs() : null;
+    if (justified != null &&
+        !quranLineStretches(
+          natural: natural,
+          maxWidth: maxWidth,
+          gaps: justified.length - 1,
+          space: _measureQuran(' ', style, scaler),
+        )) {
+      justified = null;
+    }
     return SizedBox(
       width: maxWidth,
       height: fontSize * (style.height ?? 1),
@@ -2266,6 +2276,32 @@ class _QuranVisualLine extends StatelessWidget {
   }
 }
 
+/// Marge gardée au bout d’une ligne d’arabe avant de couper : le rendu réel
+/// est un peu plus large que la mesure. Plus elle est grande, plus il reste de
+/// blanc à répartir entre les mots d’une ligne justifiée.
+const double _quranLineMargin = 12;
+
+/// Espace le plus large accepté entre deux mots d’une ligne justifiée, en
+/// nombre d’espaces normaux de la police. Au-delà, la ligne n’est pas étirée :
+/// ses mots restent groupés à droite avec l’espace normal.
+const double kArabicMaxWordGap = 1.5;
+
+/// Dit si une ligne pleine peut être justifiée sans trop écarter ses mots.
+///
+/// [natural] est la largeur de la ligne avec des espaces normaux, [gaps] le
+/// nombre d’espaces entre ses mots et [space] la largeur d’un espace normal.
+@visibleForTesting
+bool quranLineStretches({
+  required double natural,
+  required double maxWidth,
+  required int gaps,
+  required double space,
+}) {
+  if (gaps <= 0) return false;
+  final extra = math.max(0.0, maxWidth - natural) / gaps;
+  return space + extra <= space * kArabicMaxWordGap;
+}
+
 @visibleForTesting
 List<({List<({String text, int? number})> runs, bool fill})> layoutQuranLines({
   required List<({String text, int? number})> verses,
@@ -2316,7 +2352,8 @@ List<({List<({String text, int? number})> runs, bool fill})> layoutQuranLines({
       final needed = width + (last ? badge : 0);
       final space = pending.isEmpty ? 0.0 : gap;
       // Le rendu réel est un peu plus large que la mesure : on coupe avant.
-      if (pending.isNotEmpty && used + space + needed + 28 > maxWidth) {
+      if (pending.isNotEmpty &&
+          used + space + needed + _quranLineMargin > maxWidth) {
         flush(wrapped: true);
       }
       if (pending.isNotEmpty) used += gap;
