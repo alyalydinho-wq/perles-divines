@@ -84,6 +84,24 @@ void main() {
     expect(units[1][0]!.label, 'ce paragraphe');
   });
 
+  test('le petit noun est pris dans l’IndoPak quand le texte est en Alvi', () {
+    const alvi = TextStyle(fontFamily: 'Alvi', fontSize: 28);
+    final span = quranSpan('اۨلَّذِىۡ', alvi);
+    expect(span.children, hasLength(3));
+    expect((span.children![0] as TextSpan).text, 'ا');
+    final noon = span.children![1] as TextSpan;
+    expect(noon.text, 'ۨ');
+    expect(noon.style!.fontFamily, 'Indopak');
+    expect((span.children![2] as TextSpan).text, 'لَّذِىۡ');
+    expect(span.toPlainText(), 'اۨلَّذِىۡ');
+    // Sans petit noun, ou en IndoPak, le mot reste un seul morceau.
+    expect(quranSpan('الَّذِىۡ', alvi).children, isNull);
+    expect(
+      quranSpan('اۨلَّذِىۡ', alvi.copyWith(fontFamily: 'Indopak')).children,
+      isNull,
+    );
+  });
+
   test('deux versets courts restent sur la même ligne', () {
     const style = TextStyle(fontSize: 28, height: 2.06);
     final lines = layoutQuranLines(
