@@ -2297,13 +2297,7 @@ class _QuranVisualLine extends StatelessWidget {
   /// Ligne coupée : les mots, allongés de [extra] pixels de tatwîls, vont
   /// jusqu’au bord gauche.
   List<Widget> _justifiedGlyphs(double extra) {
-    final runWords = [
-      for (final run in runs)
-        run.text
-            .split(RegExp(r'\s+'))
-            .where((word) => word.isNotEmpty)
-            .toList(),
-    ];
+    final runWords = [for (final run in runs) quranGlyphWords(run.text)];
     final stretched = _withKashidas([
       for (final words in runWords) ...words,
     ], extra);
@@ -2445,6 +2439,23 @@ bool _isArabicMark(int c) =>
     c == 0x06E7 ||
     c == 0x06E8 ||
     (c >= 0x06EA && c <= 0x06ED);
+
+/// Mots d’une ligne justifiée, chacun posé à part. Un signe écrit seul entre
+/// deux espaces, comme le signe d’arrêt « ؕ » après « عَمَلًا », reste collé
+/// au mot d’avant : posé seul, sans lettre pour le porter, il n’est pas dessiné.
+@visibleForTesting
+List<String> quranGlyphWords(String text) {
+  final words = <String>[];
+  for (final word in text.split(RegExp(r'\s+'))) {
+    if (word.isEmpty) continue;
+    if (words.isNotEmpty && word.codeUnits.every(_isArabicMark)) {
+      words.last = '${words.last} $word';
+    } else {
+      words.add(word);
+    }
+  }
+  return words;
+}
 
 /// Endroits de [word] où une tatwîl peut allonger la liaison entre deux
 /// lettres, de la fin du mot vers son début (« بِسْـمِ » plutôt que
