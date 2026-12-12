@@ -304,6 +304,9 @@ void main() {
       expect(flow.maxLines, isNull);
       expect(flow.style!.fontFamily, 'Indopak');
       expect(flow.style!.height, 2.06);
+      // Aucun espacement des lettres hérité du thème : l’affichage reste
+      // aussi large que la mesure qui remplit les lignes.
+      expect(flow.style!.letterSpacing, 0);
       expect(flow.style!.decoration, isNot(TextDecoration.underline));
       expect(find.text('\u06F1'), findsOneWidget);
       expect(find.text('\u06F2'), findsOneWidget);
