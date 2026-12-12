@@ -680,7 +680,7 @@ void main() {
     tester,
   ) async {
     const instruction = 'Réciter 100 fois :';
-    final words = List.filled(40, 'ك').join(' ');
+    final words = List.filled(160, 'ك').join(' ');
     final item = DevotionalText(
       id: 'ziyarat-ashura',
       kind: DevotionalKind.ziyarat,
