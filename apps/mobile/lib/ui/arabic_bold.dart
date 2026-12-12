@@ -7,7 +7,7 @@
 /// (A- / A+) et l’échelle de texte du système.
 /// 0 = aucun gras ; ~0.5 = léger ; ~0.75 = marqué ; au-delà de ~1.25, les
 /// voyelles risquent de se boucher.
-const double kArabicBoldness = 0.75;
+const double kArabicBoldness = 0.5;
 
 /// Taille de police pour laquelle [kArabicBoldness] s’applique tel quel.
 const double kArabicBoldnessRefSize = 28;

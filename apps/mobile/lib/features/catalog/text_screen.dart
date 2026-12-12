@@ -763,6 +763,10 @@ class _TextScreenState extends State<TextScreen> {
     color: context.site.ink,
     height: _arabicLineHeight,
     fontWeight: FontWeight.w400,
+    // Sans cela, le texte hérite de l’espacement des lettres du thème
+    // (0,25) : chaque mot s’affichait plus large que mesuré, et une ligne
+    // remplie jusqu’au bord débordait. L’arabe, écriture liée, n’en veut pas.
+    letterSpacing: 0,
   ).copyWith(fontSize: arabicSize);
 
   /// Style arabe unique (Coran, douas, ziyarats…), rendu plus gras par [arabicBoldStyle].
@@ -2140,7 +2144,8 @@ class _QuranVisualLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fontSize = style.fontSize ?? 28;
-    final content = math.min(maxWidth, _runsWidth(runs, style, scaler));
+    final natural = _runsWidth(runs, style, scaler);
+    final content = math.min(maxWidth, natural);
     final justified = fill ? _justifiedGlyphs() : null;
     return SizedBox(
       width: maxWidth,
@@ -2197,14 +2202,40 @@ class _QuranVisualLine extends StatelessWidget {
     );
   }
 
-  /// Ligne coupée : les mots se répartissent jusqu’au bord gauche.
+  /// Ligne coupée : les mots, allongés de tatwîls, vont jusqu’au bord gauche.
   List<Widget> _justifiedGlyphs() {
+    final runWords = [for (final run in runs) quranGlyphWords(run.text)];
+    final allWords = [for (final words in runWords) ...words];
+    // Largeur des mots tels qu’ils sont posés, séparés par l’espace normal :
+    // le blanc qui reste est comblé en allongeant les liaisons des lettres,
+    // et un petit reste se répartit entre les mots. Une marge de 2 px évite
+    // qu’un arrondi fasse déborder la ligne.
+    var natural = 0.0;
+    var glyphCount = 0;
+    for (final (index, run) in runs.indexed) {
+      for (final word in runWords[index]) {
+        natural += _measureQuran(word, style, scaler);
+        glyphCount++;
+      }
+      final number = run.number;
+      if (number != null) {
+        natural += 4 + _badgeDiameter(style, number);
+        if (runWords[index].isEmpty) glyphCount++;
+      }
+    }
+    if (glyphCount > 1) {
+      natural += (glyphCount - 1) * _measureQuran(' ', style, scaler);
+    }
+    final stretched = _withKashidas(
+      allWords,
+      math.max(0, maxWidth - natural - 2),
+    );
+    var next = 0;
     final glyphs = <Widget>[];
-    for (final run in runs) {
-      final words = run.text
-          .split(RegExp(r'\s+'))
-          .where((word) => word.isNotEmpty)
-          .toList();
+    for (final (index, run) in runs.indexed) {
+      final words = [
+        for (var i = 0; i < runWords[index].length; i++) stretched[next++],
+      ];
       for (var i = 0; i < words.length; i++) {
         final last = i == words.length - 1;
         final word = _arabicWord(words[i], number: last ? run.number : null);
@@ -2224,6 +2255,49 @@ class _QuranVisualLine extends StatelessWidget {
       if (words.isEmpty && run.number != null) glyphs.add(_badge(run.number!));
     }
     return glyphs;
+  }
+
+  /// Allonge [words] de tatwîls, une à la fois et mot après mot, tant que la
+  /// ligne grandit de moins de [extra] pixels. Chaque mot est remesuré : une
+  /// tatwîl peut changer la forme des lettres voisines.
+  List<String> _withKashidas(List<String> words, double extra) {
+    final result = [...words];
+    final slots = [for (final word in words) kashidaSlots(word)];
+    final counts = [for (final s in slots) List.filled(s.length, 0)];
+    final closed = [for (final s in slots) List.filled(s.length, false)];
+    final widths = [
+      for (final word in words) _measureQuran(word, style, scaler),
+    ];
+    var left = extra;
+    var grew = true;
+    while (grew && left > 0) {
+      grew = false;
+      for (var w = 0; w < words.length && left > 0; w++) {
+        var slot = -1;
+        for (var j = 0; j < slots[w].length; j++) {
+          if (!closed[w][j] && counts[w][j] < kMaxKashidas) {
+            slot = j;
+            break;
+          }
+        }
+        if (slot < 0) continue;
+        counts[w][slot]++;
+        final candidate = insertKashidas(words[w], slots[w], counts[w]);
+        final width = _measureQuran(candidate, style, scaler);
+        final grow = width - widths[w];
+        if (grow <= 0 || grow > left) {
+          // Liaison inutilisable ou trop large pour le reste : on la ferme.
+          counts[w][slot]--;
+          closed[w][slot] = true;
+          continue;
+        }
+        result[w] = candidate;
+        widths[w] = width;
+        left -= grow;
+        grew = true;
+      }
+    }
+    return result;
   }
 
   Widget _arabicWord(String text, {int? number}) {
@@ -2247,6 +2321,114 @@ class _QuranVisualLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Marge gardée au bout d’une ligne d’arabe avant de couper : le rendu réel
+/// est un peu plus large que la mesure. Plus elle est grande, plus il reste de
+/// blanc à répartir entre les mots d’une ligne justifiée.
+const double _quranLineMargin = 12;
+
+/// Tatwîls au plus dans une même liaison, pour qu’un mot ne s’étire pas trop :
+/// au-delà, on passe à la liaison suivante du mot, puis aux autres mots.
+const int kMaxKashidas = 3;
+
+const String _tatweel = 'ـ';
+
+/// Lettres qui se lient à la lettre suivante (formes initiale et médiane).
+final Set<int> _joinsNext = {
+  ...'بتثجحخسشصضطظعغفقكلمنهيىئـٮٯڡکگںھہیپچٹۂېڤڭ'.codeUnits,
+};
+
+/// Lettres qui se lient à la précédente sans se lier à la suivante.
+final Set<int> _joinsPrevious = {...'اأإآٱٲٳؤةدذرزوۃےۓڈڑژۀۆۇۈۉۊۋۏ'.codeUnits};
+
+const Set<int> _alifs = {
+  0x0622,
+  0x0623,
+  0x0625,
+  0x0627,
+  0x0671,
+  0x0672,
+  0x0673,
+};
+
+/// Signes posés sur une lettre : harakat, shadda, sukun, petits signes du
+/// Coran. Une tatwîl se place après eux pour qu’ils restent sur leur lettre.
+bool _isArabicMark(int c) =>
+    (c >= 0x0610 && c <= 0x061A) ||
+    (c >= 0x064B && c <= 0x065F) ||
+    c == 0x0670 ||
+    (c >= 0x06D6 && c <= 0x06DC) ||
+    (c >= 0x06DF && c <= 0x06E4) ||
+    c == 0x06E7 ||
+    c == 0x06E8 ||
+    (c >= 0x06EA && c <= 0x06ED);
+
+/// Mots d’une ligne justifiée, chacun posé à part. Un signe écrit seul entre
+/// deux espaces, comme le signe d’arrêt « ؕ » après « عَمَلًا », reste collé
+/// au mot d’avant : posé seul, sans lettre pour le porter, il n’est pas dessiné.
+@visibleForTesting
+List<String> quranGlyphWords(String text) {
+  final words = <String>[];
+  for (final word in text.split(RegExp(r'\s+'))) {
+    if (word.isEmpty) continue;
+    if (words.isNotEmpty && word.codeUnits.every(_isArabicMark)) {
+      words.last = '${words.last} $word';
+    } else {
+      words.add(word);
+    }
+  }
+  return words;
+}
+
+/// Endroits de [word] où une tatwîl peut allonger la liaison entre deux
+/// lettres, de la fin du mot vers son début (« بِسْـمِ » plutôt que
+/// « بِـسْمِ »). Les lam-alif et le nom « الله » gardent leur ligature.
+@visibleForTesting
+List<int> kashidaSlots(String word) {
+  final units = word.codeUnits;
+  final letters = <({int letter, int end})>[];
+  var i = 0;
+  while (i < units.length) {
+    final letter = units[i++];
+    while (i < units.length && _isArabicMark(units[i])) {
+      i++;
+    }
+    letters.add((letter: letter, end: i));
+  }
+  final slots = <int>[];
+  for (var k = letters.length - 2; k >= 0; k--) {
+    final here = letters[k].letter;
+    final next = letters[k + 1].letter;
+    if (!_joinsNext.contains(here)) continue;
+    if (!_joinsNext.contains(next) && !_joinsPrevious.contains(next)) continue;
+    // Une tatwîl déjà écrite porte souvent un signe (« ٱلرَّحْمَـٰنِ ») ou
+    // fait partie de « ٱللَّـهِ » : on ne l’allonge pas.
+    if (here == 0x0640 || next == 0x0640) continue;
+    if (here == 0x0644 &&
+        (_alifs.contains(next) || next == 0x0644 || next == 0x0647)) {
+      continue;
+    }
+    slots.add(letters[k].end);
+  }
+  return slots;
+}
+
+/// [word] avec `counts[j]` tatwîls insérées à la position `slots[j]`.
+@visibleForTesting
+String insertKashidas(String word, List<int> slots, List<int> counts) {
+  final add = <int, int>{
+    for (var j = 0; j < slots.length; j++)
+      if (counts[j] > 0) slots[j]: counts[j],
+  };
+  if (add.isEmpty) return word;
+  final out = StringBuffer();
+  for (var i = 0; i <= word.length; i++) {
+    final n = add[i];
+    if (n != null) out.write(_tatweel * n);
+    if (i < word.length) out.writeCharCode(word.codeUnitAt(i));
+  }
+  return out.toString();
 }
 
 @visibleForTesting
@@ -2285,10 +2467,9 @@ List<({List<({String text, int? number})> runs, bool fill})> layoutQuranLines({
   }
 
   for (final verse in verses) {
-    final parts = verse.text
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
+    // Mêmes mots que ceux posés à l’écran : un signe d’arrêt reste avec son
+    // mot, mesuré avec lui, et ne commence jamais une ligne.
+    final parts = quranGlyphWords(verse.text);
     if (parts.isEmpty) continue;
     final badge = verse.number == null
         ? 0.0
@@ -2299,7 +2480,8 @@ List<({List<({String text, int? number})> runs, bool fill})> layoutQuranLines({
       final needed = width + (last ? badge : 0);
       final space = pending.isEmpty ? 0.0 : gap;
       // Le rendu réel est un peu plus large que la mesure : on coupe avant.
-      if (pending.isNotEmpty && used + space + needed + 28 > maxWidth) {
+      if (pending.isNotEmpty &&
+          used + space + needed + _quranLineMargin > maxWidth) {
         flush(wrapped: true);
       }
       if (pending.isNotEmpty) used += gap;

@@ -31,6 +31,30 @@ void main() {
     expect(lines.last.runs.any((run) => run.number == 73), isTrue);
   });
 
+  test('les liaisons allongeables vont de la fin du mot vers son début', () {
+    // ب et س se lient à la lettre suivante ; la tatwîl se place après
+    // leurs signes, qui restent sur leur lettre.
+    expect(kashidaSlots('بِسْمِ'), [4, 2]);
+    expect(insertKashidas('بِسْمِ', [4, 2], [2, 0]), 'بِسْــمِ');
+    expect(insertKashidas('بِسْمِ', [4, 2], [1, 1]), 'بِـسْـمِ');
+    // Un alif se lie à la lettre d’avant, jamais à celle d’après.
+    expect(kashidaSlots('قَالَ'), [2]);
+    // Lettres qui ne se lient pas à la suivante : rien à allonger.
+    expect(kashidaSlots('دَارٌ'), isEmpty);
+    // Les ligatures lam-alif et « الله » restent entières.
+    expect(kashidaSlots('لَا'), isEmpty);
+    expect(kashidaSlots('اللّٰهِ'), isEmpty);
+    // Un signe d’arrêt écrit seul reste collé au mot d’avant.
+    expect(quranGlyphWords('اَحۡسَنُ عَمَلًا ؕ وَهُوَ'), [
+      'اَحۡسَنُ',
+      'عَمَلًا ؕ',
+      'وَهُوَ',
+    ]);
+    // Une tatwîl déjà écrite dans le texte n’est pas allongée.
+    expect(kashidaSlots('ٱللَّـهِ'), isEmpty);
+    expect(kashidaSlots('ٱلرَّحْمَـٰنِ'), [7, 2]);
+  });
+
   test('deux versets courts restent sur la même ligne', () {
     const style = TextStyle(fontSize: 28, height: 2.06);
     final lines = layoutQuranLines(
@@ -42,6 +66,22 @@ void main() {
     expect(lines, hasLength(1));
     expect(lines.single.fill, isFalse);
     expect(lines.single.runs.map((run) => run.number).toList(), [22, 23]);
+  });
+
+  test('un signe d’arrêt ne commence jamais une ligne', () {
+    const style = TextStyle(fontSize: 40, height: 2.06);
+    final lines = layoutQuranLines(
+      verses: [(text: List.filled(30, 'لَهَا ؕ').join(' '), number: 256)],
+      style: style,
+      scaler: TextScaler.noScaling,
+      maxWidth: 300,
+    );
+    expect(lines.length, greaterThan(1));
+    for (final line in lines) {
+      final text = line.runs.first.text;
+      expect(text.startsWith('ؕ'), isFalse, reason: text);
+      expect(text.endsWith('لَهَا'), isFalse, reason: text);
+    }
   });
 
   test('le trait arabe couvre les glyphes au-delà de la métrique', () {
@@ -264,6 +304,9 @@ void main() {
       expect(flow.maxLines, isNull);
       expect(flow.style!.fontFamily, 'Indopak');
       expect(flow.style!.height, 2.06);
+      // Aucun espacement des lettres hérité du thème : l’affichage reste
+      // aussi large que la mesure qui remplit les lignes.
+      expect(flow.style!.letterSpacing, 0);
       expect(flow.style!.decoration, isNot(TextDecoration.underline));
       expect(find.text('\u06F1'), findsOneWidget);
       expect(find.text('\u06F2'), findsOneWidget);
@@ -388,7 +431,7 @@ void main() {
   ) async {
     const first = 'نَادِ عَلِيًّا مَظْهَرَ الْعَجَائِبِ';
     const second = 'تَجِدْهُ عَوْنًا لَكَ فِي النَّوَائِبِ';
-    final words = List.filled(40, 'كلمة').join(' ');
+    final words = List.filled(40, 'ك').join(' ');
     final item = DevotionalText(
       id: 'dua-naad',
       kind: DevotionalKind.dua,
@@ -414,7 +457,7 @@ void main() {
     final line = tester.getRect(find.byKey(const ValueKey('quran-line-0')));
     expect(line.left, closeTo(flow.left, 1));
     expect(line.right, closeTo(flow.right, 1));
-    final word = tester.widget<Text>(find.text('كلمة').first);
+    final word = tester.widget<Text>(find.text('ك').first);
     expect(word.textAlign, TextAlign.right);
     expect(word.textDirection, TextDirection.rtl);
     expect(word.style!.fontFamily, 'Indopak');
@@ -427,7 +470,15 @@ void main() {
       position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
     }
-    expect(find.textContaining('نَادِ', skipOffstage: false), findsWidgets);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            _withoutKashidas(widget.data ?? '').contains('نَادِ'),
+        skipOffstage: false,
+      ),
+      findsWidgets,
+    );
 
     await tester.tap(find.text('Traduction'));
     await tester.pumpAndSettle();
@@ -659,7 +710,7 @@ void main() {
     tester,
   ) async {
     const instruction = 'Réciter 100 fois :';
-    final words = List.filled(40, 'كلمة').join(' ');
+    final words = List.filled(160, 'ك').join(' ');
     final item = DevotionalText(
       id: 'ziyarat-ashura',
       kind: DevotionalKind.ziyarat,
@@ -687,7 +738,7 @@ void main() {
     );
     expect(line.left, closeTo(flow.left, 1));
     expect(line.right, closeTo(flow.right, 1));
-    final word = tester.widget<Text>(find.text('كلمة').first);
+    final word = tester.widget<Text>(find.text('ك').first);
     expect(word.textAlign, TextAlign.right);
     expect(word.textDirection, TextDirection.rtl);
     expect(word.style!.fontFamily, 'Indopak');
@@ -761,7 +812,7 @@ void main() {
   });
 
   testWidgets('une ligne pleine atteint le bord gauche', (tester) async {
-    final words = List.filled(40, 'كلمة').join(' ');
+    final words = List.filled(40, 'ك').join(' ');
     final item = DevotionalText(
       id: 'quran-justify',
       kind: DevotionalKind.quran,
@@ -1672,10 +1723,13 @@ String _flowPlain(WidgetTester tester) {
     find.descendant(of: _flowChunks, matching: find.byType(Text)),
   );
   return texts
-      .map((text) => text.data ?? '')
+      .map((text) => _withoutKashidas(text.data ?? ''))
       .where((value) => value.isNotEmpty)
       .join(' ');
 }
+
+/// Le texte sans les tatwîls ajoutées à l’écran pour remplir les lignes.
+String _withoutKashidas(String text) => text.replaceAll('ـ', '');
 
 String _quranPlain(Text flow) {
   if (flow.textSpan == null) return flow.data ?? '';
