@@ -2142,12 +2142,7 @@ class _QuranVisualLine extends StatelessWidget {
     final fontSize = style.fontSize ?? 28;
     final natural = _runsWidth(runs, style, scaler);
     final content = math.min(maxWidth, natural);
-    // Le blanc d’une ligne coupée est comblé en allongeant les liaisons des
-    // lettres ; un petit reste se répartit entre les mots. Une marge de 2 px
-    // évite qu’un arrondi fasse déborder la ligne.
-    final justified = fill
-        ? _justifiedGlyphs(math.max(0, maxWidth - natural - 2))
-        : null;
+    final justified = fill ? _justifiedGlyphs() : null;
     return SizedBox(
       width: maxWidth,
       height: fontSize * (style.height ?? 1),
@@ -2203,13 +2198,34 @@ class _QuranVisualLine extends StatelessWidget {
     );
   }
 
-  /// Ligne coupée : les mots, allongés de [extra] pixels de tatwîls, vont
-  /// jusqu’au bord gauche.
-  List<Widget> _justifiedGlyphs(double extra) {
+  /// Ligne coupée : les mots, allongés de tatwîls, vont jusqu’au bord gauche.
+  List<Widget> _justifiedGlyphs() {
     final runWords = [for (final run in runs) quranGlyphWords(run.text)];
-    final stretched = _withKashidas([
-      for (final words in runWords) ...words,
-    ], extra);
+    final allWords = [for (final words in runWords) ...words];
+    // Largeur des mots tels qu’ils sont posés, séparés par l’espace normal :
+    // le blanc qui reste est comblé en allongeant les liaisons des lettres,
+    // et un petit reste se répartit entre les mots. Une marge de 2 px évite
+    // qu’un arrondi fasse déborder la ligne.
+    var natural = 0.0;
+    var glyphCount = 0;
+    for (final (index, run) in runs.indexed) {
+      for (final word in runWords[index]) {
+        natural += _measureQuran(word, style, scaler);
+        glyphCount++;
+      }
+      final number = run.number;
+      if (number != null) {
+        natural += 4 + _badgeDiameter(style, number);
+        if (runWords[index].isEmpty) glyphCount++;
+      }
+    }
+    if (glyphCount > 1) {
+      natural += (glyphCount - 1) * _measureQuran(' ', style, scaler);
+    }
+    final stretched = _withKashidas(
+      allWords,
+      math.max(0, maxWidth - natural - 2),
+    );
     var next = 0;
     final glyphs = <Widget>[];
     for (final (index, run) in runs.indexed) {
