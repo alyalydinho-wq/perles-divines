@@ -443,6 +443,9 @@ class OriginalPageViewState extends State<OriginalPageView> {
   ScrollController? _own;
   final Map<int, GlobalKey> _keys = {};
 
+  /// Index des blocs construits en ce moment (à l’écran ou dans ses marges).
+  final Set<int> _built = {};
+
   ScrollController get _scroll =>
       widget.controller ?? (_own ??= ScrollController());
 
@@ -467,10 +470,17 @@ class OriginalPageViewState extends State<OriginalPageView> {
   ///
   /// La liste ne construit que ce qui est à l’écran : on saute d’abord à une
   /// position estimée, puis on cale le bloc une fois construit.
+  ///
+  /// L’estimation suppose des blocs de même hauteur : les grandes
+  /// calligraphies la faussent, et le saut peut tomber plusieurs écrans avant
+  /// ou après le bloc (dans Takeebat-e-Namaz, « Namazé Zohr » menait à la
+  /// section Asr). Tant que le bloc n’est pas construit, on avance ou on
+  /// recule d’un écran vers lui, d’après les blocs construits.
   Future<void> reveal(String anchor) async {
     final index = widget.page.indexOf(anchor);
     if (index == null) return;
-    for (var attempt = 0; attempt < 6; attempt++) {
+    var estimated = false;
+    for (var attempt = 0; attempt < 200; attempt++) {
       if (!mounted || !_scroll.hasClients) return;
       final target = _keys[index]?.currentContext;
       if (target != null && target.mounted) {
@@ -478,11 +488,28 @@ class OriginalPageViewState extends State<OriginalPageView> {
         return;
       }
       final position = _scroll.position;
-      final count = widget.page.blocks.length;
-      final estimate = count <= 1
-          ? 0.0
-          : position.maxScrollExtent * index / (count - 1);
-      position.jumpTo(estimate.clamp(0.0, position.maxScrollExtent));
+      final double next;
+      if (!estimated) {
+        estimated = true;
+        final count = widget.page.blocks.length;
+        next = count <= 1
+            ? 0.0
+            : position.maxScrollExtent * index / (count - 1);
+      } else if (_built.isEmpty) {
+        return;
+      } else {
+        // Les blocs construits se suivent : tous avant le bloc cherché, ou
+        // tous après. Un pas d’un écran reste plus court que la zone
+        // construite (l’écran et ses marges) : le bloc ne peut pas être
+        // sauté.
+        final below = _built.every((built) => built < index);
+        final step = position.viewportDimension;
+        next = position.pixels + (below ? step : -step);
+      }
+      final clamped = next.clamp(0.0, position.maxScrollExtent);
+      // Au bout de la page sans l’avoir trouvé : on s’arrête.
+      if (attempt > 0 && clamped == position.pixels) return;
+      position.jumpTo(clamped);
       await WidgetsBinding.instance.endOfFrame;
     }
   }
@@ -519,9 +546,13 @@ class OriginalPageViewState extends State<OriginalPageView> {
           onLink: _follow,
         );
         // Seuls les blocs qui portent une ancre ont besoin d’une clé.
-        return _hasAnchor(block)
-            ? KeyedSubtree(key: _keyOf(index), child: child)
-            : child;
+        return _BuiltMark(
+          index: index,
+          built: _built,
+          child: _hasAnchor(block)
+              ? KeyedSubtree(key: _keyOf(index), child: child)
+              : child,
+        );
       },
     );
     return ColoredBox(
@@ -554,6 +585,49 @@ class OriginalPageViewState extends State<OriginalPageView> {
   static bool _hasAnchor(PageBlock block) =>
       block.anchors.isNotEmpty ||
       (block is RowBlock && block.cells.any((cell) => cell.any(_hasAnchor)));
+}
+
+/// Inscrit l’index de son bloc dans [built] tant que la liste le garde
+/// construit : [OriginalPageViewState.reveal] sait ainsi de quel côté se
+/// trouve le bloc cherché.
+class _BuiltMark extends StatefulWidget {
+  const _BuiltMark({
+    required this.index,
+    required this.built,
+    required this.child,
+  });
+  final int index;
+  final Set<int> built;
+  final Widget child;
+
+  @override
+  State<_BuiltMark> createState() => _BuiltMarkState();
+}
+
+class _BuiltMarkState extends State<_BuiltMark> {
+  @override
+  void initState() {
+    super.initState();
+    widget.built.add(widget.index);
+  }
+
+  @override
+  void didUpdateWidget(_BuiltMark oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      oldWidget.built.remove(oldWidget.index);
+      widget.built.add(widget.index);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.built.remove(widget.index);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _PageBlockView extends StatelessWidget {
