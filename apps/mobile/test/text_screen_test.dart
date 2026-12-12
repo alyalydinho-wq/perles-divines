@@ -44,6 +44,9 @@ void main() {
     // Les ligatures lam-alif et « الله » restent entières.
     expect(kashidaSlots('لَا'), isEmpty);
     expect(kashidaSlots('اللّٰهِ'), isEmpty);
+    // Une tatwîl déjà écrite dans le texte n’est pas allongée.
+    expect(kashidaSlots('ٱللَّـهِ'), isEmpty);
+    expect(kashidaSlots('ٱلرَّحْمَـٰنِ'), [7, 2]);
   });
 
   test('deux versets courts restent sur la même ligne', () {

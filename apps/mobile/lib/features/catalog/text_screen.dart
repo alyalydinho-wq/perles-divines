@@ -2371,6 +2371,9 @@ List<int> kashidaSlots(String word) {
     final next = letters[k + 1].letter;
     if (!_joinsNext.contains(here)) continue;
     if (!_joinsNext.contains(next) && !_joinsPrevious.contains(next)) continue;
+    // Une tatwîl déjà écrite porte souvent un signe (« ٱلرَّحْمَـٰنِ ») ou
+    // fait partie de « ٱللَّـهِ » : on ne l’allonge pas.
+    if (here == 0x0640 || next == 0x0640) continue;
     if (here == 0x0644 &&
         (_alifs.contains(next) || next == 0x0644 || next == 0x0647)) {
       continue;
