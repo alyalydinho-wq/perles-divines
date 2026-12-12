@@ -758,6 +758,10 @@ class _TextScreenState extends State<TextScreen> {
     color: context.site.ink,
     height: _arabicLineHeight,
     fontWeight: FontWeight.w400,
+    // Sans cela, le texte hérite de l’espacement des lettres du thème
+    // (0,25) : chaque mot s’affichait plus large que mesuré, et une ligne
+    // remplie jusqu’au bord débordait. L’arabe, écriture liée, n’en veut pas.
+    letterSpacing: 0,
   ).copyWith(fontSize: arabicSize);
 
   /// Style arabe unique (Coran, douas, ziyarats…), rendu plus gras par [arabicBoldStyle].
