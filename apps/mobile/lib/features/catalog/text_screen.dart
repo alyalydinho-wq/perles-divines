@@ -2006,8 +2006,7 @@ List<List<CopyUnit?>> quranRunUnits({
       ? lines.map((line) => line.text).join('\n').trim()
       : '';
   final units = [
-    for (final line in visual)
-      List<CopyUnit?>.filled(line.runs.length, null),
+    for (final line in visual) List<CopyUnit?>.filled(line.runs.length, null),
   ];
   int? next;
   for (var i = visual.length - 1; i >= 0; i--) {
@@ -2265,10 +2264,7 @@ class _QuranVisualLine extends StatelessWidget {
         for (var i = 0; i < runs.length; i++) ...[
           if (i > 0) SizedBox(width: _measureQuran(' ', style, scaler)),
           if (runs[i].text.isNotEmpty)
-            _copyable(
-              i,
-              _arabicWord(runs[i].text, number: runs[i].number),
-            ),
+            _copyable(i, _arabicWord(runs[i].text, number: runs[i].number)),
           if (runs[i].number != null) _copyable(i, _badge(runs[i].number!)),
         ],
       ],

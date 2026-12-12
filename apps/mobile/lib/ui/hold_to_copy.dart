@@ -66,25 +66,31 @@ class HoldToCopy extends StatefulWidget {
 class _HoldToCopyState extends State<HoldToCopy> {
   int? _pointer;
   Offset _start = Offset.zero;
-  final Stopwatch _held = Stopwatch();
+  // Des minuteries plutôt qu’un chronomètre : elles suivent l’horloge des
+  // tests comme celle du téléphone.
   Timer? _ready;
+  Timer? _tooLong;
+  bool _armed = false;
+  bool _expired = false;
   CopyUnit? _unit;
   bool _menuOpen = false;
 
   @override
   void dispose() {
     _ready?.cancel();
+    _tooLong?.cancel();
     super.dispose();
   }
 
   void _reset() {
     _ready?.cancel();
+    _tooLong?.cancel();
     _ready = null;
+    _tooLong = null;
+    _armed = false;
+    _expired = false;
     _pointer = null;
     _unit = null;
-    _held
-      ..stop()
-      ..reset();
   }
 
   void _down(PointerDownEvent event) {
@@ -97,12 +103,12 @@ class _HoldToCopyState extends State<HoldToCopy> {
     _pointer = event.pointer;
     _start = event.position;
     _unit = _unitAt(event.position);
-    _held
-      ..reset()
-      ..start();
     _ready = Timer(kCopyHoldMin, () {
-      if (_pointer != null) unawaited(HapticFeedback.selectionClick());
+      if (_pointer == null) return;
+      _armed = true;
+      unawaited(HapticFeedback.selectionClick());
     });
+    _tooLong = Timer(kCopyHoldMax, () => _expired = true);
   }
 
   void _move(PointerMoveEvent event) {
@@ -112,10 +118,10 @@ class _HoldToCopyState extends State<HoldToCopy> {
 
   void _up(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
-    final held = _held.elapsed;
+    final ready = _armed && !_expired;
     final unit = _unit;
     _reset();
-    if (held < kCopyHoldMin || held > kCopyHoldMax) return;
+    if (!ready) return;
     unawaited(_openMenu(unit));
   }
 
