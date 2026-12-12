@@ -97,6 +97,22 @@ void main() {
     expect(lines.single.runs.map((run) => run.number).toList(), [22, 23]);
   });
 
+  test('un signe d’arrêt ne commence jamais une ligne', () {
+    const style = TextStyle(fontSize: 40, height: 2.06);
+    final lines = layoutQuranLines(
+      verses: [(text: List.filled(30, 'لَهَا ؕ').join(' '), number: 256)],
+      style: style,
+      scaler: TextScaler.noScaling,
+      maxWidth: 300,
+    );
+    expect(lines.length, greaterThan(1));
+    for (final line in lines) {
+      final text = line.runs.first.text;
+      expect(text.startsWith('ؕ'), isFalse, reason: text);
+      expect(text.endsWith('لَهَا'), isFalse, reason: text);
+    }
+  });
+
   test('le trait arabe couvre les glyphes au-delà de la métrique', () {
     final edges = quranRuleEdges(
       metricLeft: 180,

@@ -2559,10 +2559,9 @@ List<({List<({String text, int? number})> runs, bool fill})> layoutQuranLines({
   }
 
   for (final verse in verses) {
-    final parts = verse.text
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
+    // Mêmes mots que ceux posés à l’écran : un signe d’arrêt reste avec son
+    // mot, mesuré avec lui, et ne commence jamais une ligne.
+    final parts = quranGlyphWords(verse.text);
     if (parts.isEmpty) continue;
     final badge = verse.number == null
         ? 0.0
