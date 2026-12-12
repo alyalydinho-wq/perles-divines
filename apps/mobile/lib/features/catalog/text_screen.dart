@@ -2244,6 +2244,17 @@ class _QuranVisualLine extends StatelessWidget {
   }
 
   Widget _arabicWord(String text, {int? number}) {
+    final span = quranSpan(text, style);
+    if (span.children != null) {
+      return Text.rich(
+        span,
+        key: number == null ? null : ValueKey('ayah-word-$number'),
+        softWrap: false,
+        textAlign: TextAlign.right,
+        textDirection: TextDirection.rtl,
+        textWidthBasis: TextWidthBasis.longestLine,
+      );
+    }
     return Text(
       text,
       key: number == null ? null : ValueKey('ayah-word-$number'),
@@ -2368,9 +2379,41 @@ double _measureQuran(String text, TextStyle style, TextScaler scaler) {
   return _quranWidths[key] = _layoutQuranWidth(text, style, scaler);
 }
 
+/// Signes qu’Alvi dessine comme des lettres, avec une largeur, au lieu de les
+/// poser sur la lettre : le petit noun (U+06E8) du noun qutni laissait un trou
+/// et détachait l’alif dans « اۨلَّذِىۡ ». Ils sont pris dans l’IndoPak, où ce
+/// sont de vrais signes. Le petit noun suit toujours un alif, qui ne se lie
+/// pas à la lettre suivante : changer de police à cet endroit ne coupe aucune
+/// liaison.
+const Set<int> _alviMarksFromIndopak = {0x06E8};
+
+/// [text] dans [style], avec les signes mal dessinés par Alvi pris dans
+/// l’IndoPak. Sans eux, un simple [TextSpan] sans enfants.
+@visibleForTesting
+TextSpan quranSpan(String text, TextStyle style) {
+  if (style.fontFamily != 'Alvi' ||
+      !text.codeUnits.any(_alviMarksFromIndopak.contains)) {
+    return TextSpan(text: text, style: style);
+  }
+  final indopak = style.copyWith(fontFamily: 'Indopak');
+  final children = <TextSpan>[];
+  final run = StringBuffer();
+  for (final unit in text.codeUnits) {
+    if (_alviMarksFromIndopak.contains(unit)) {
+      if (run.isNotEmpty) children.add(TextSpan(text: run.toString()));
+      run.clear();
+      children.add(TextSpan(text: String.fromCharCode(unit), style: indopak));
+    } else {
+      run.writeCharCode(unit);
+    }
+  }
+  if (run.isNotEmpty) children.add(TextSpan(text: run.toString()));
+  return TextSpan(style: style, children: children);
+}
+
 double _layoutQuranWidth(String text, TextStyle style, TextScaler scaler) {
   final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
+    text: quranSpan(text, style),
     textDirection: TextDirection.rtl,
     textScaler: scaler,
     maxLines: 1,
