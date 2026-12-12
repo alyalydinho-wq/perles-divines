@@ -8,6 +8,7 @@ import '../../core/navigation.dart';
 import '../../core/store.dart';
 import '../../core/track.dart';
 import '../../ui/arabic_bold.dart';
+import '../../ui/hold_to_copy.dart';
 import '../../ui/motion.dart';
 import '../../ui/site.dart';
 import '../duas/dua.dart';
@@ -284,26 +285,6 @@ class _TextScreenState extends State<TextScreen> {
     if (isJawshanKabirId(widget.item.id) && part != null) {
       _revealJawshanPart(part);
     }
-  }
-
-  /// Menu de sélection réduit à la copie : sans lui, Android y ajoute toutes
-  /// les actions des autres applications (traduire, demander à…, payer…).
-  Widget _selectionMenu(BuildContext context, SelectableRegionState state) {
-    final items = [
-      for (final item in state.contextMenuButtonItems)
-        if (item.type == ContextMenuButtonType.copy)
-          ContextMenuButtonItem(label: 'Copier', onPressed: item.onPressed)
-        else if (item.type == ContextMenuButtonType.selectAll)
-          ContextMenuButtonItem(
-            label: 'Tout sélectionner',
-            onPressed: item.onPressed,
-          ),
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-    return AdaptiveTextSelectionToolbar.buttonItems(
-      anchors: state.contextMenuAnchors,
-      buttonItems: items,
-    );
   }
 
   @override
@@ -655,7 +636,6 @@ class _TextScreenState extends State<TextScreen> {
             scale: pageTextScale(translationSize),
             initialAnchor: widget.initialAnchor,
             arabicStyle: _arabicStyle(),
-            contextMenuBuilder: _selectionMenu,
             onLink: (destination) => openPageLink(context, destination),
           );
         }
@@ -840,10 +820,15 @@ class _TextScreenState extends State<TextScreen> {
         ? text
         : text.substring(0, infoCut).trim();
     final translated = translationVerses ? _numberedTranslation(text) : null;
+    // Un verset du Coran se copie comme « ce verset » ; ailleurs, un
+    // paragraphe.
+    final unitLabel = widget.item.kind == DevotionalKind.quran
+        ? 'ce verset'
+        : 'ce paragraphe';
     return ColoredBox(
       color: context.site.canvas,
-      child: SelectionArea(
-        contextMenuBuilder: _selectionMenu,
+      child: HoldToCopy(
+        allText: text,
         child: LayoutBuilder(
           builder: (context, box) => ListView(
             controller: _scrolls[value.index],
@@ -933,38 +918,50 @@ class _TextScreenState extends State<TextScreen> {
               else if (text.isNotEmpty && rtl) ...[
                 for (final block in text.split(RegExp(r'\n{2,}')))
                   if (block.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        block.trim(),
-                        textDirection: _arabicScript(block)
-                            ? TextDirection.rtl
-                            : TextDirection.ltr,
-                        textAlign: TextAlign.center,
-                        style: _arabicScript(block)
-                            ? _ruled(_arabicStyle(), context.site.ink)
-                            : siteText(
-                                color: context.site.ink,
-                                fontSize: proseSize,
-                                lineHeight: proseSize * 1.4,
-                                weight: FontWeight.w700,
-                              ),
+                    copyUnit(
+                      text: block,
+                      label: 'ce paragraphe',
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          block.trim(),
+                          textDirection: _arabicScript(block)
+                              ? TextDirection.rtl
+                              : TextDirection.ltr,
+                          textAlign: TextAlign.center,
+                          style: _arabicScript(block)
+                              ? _ruled(_arabicStyle(), context.site.ink)
+                              : siteText(
+                                  color: context.site.ink,
+                                  fontSize: proseSize,
+                                  lineHeight: proseSize * 1.4,
+                                  weight: FontWeight.w700,
+                                ),
+                        ),
                       ),
                     ),
               ] else if (text.isNotEmpty && gujarati) ...[
                 for (final paragraph in text.split(RegExp(r'\n{2,}')))
                   if (paragraph.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Text(
-                        paragraph.trim(),
-                        textAlign: TextAlign.start,
-                        style: _gujaratiStyle(proseSize),
+                    copyUnit(
+                      text: paragraph,
+                      label: 'ce paragraphe',
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Text(
+                          paragraph.trim(),
+                          textAlign: TextAlign.start,
+                          style: _gujaratiStyle(proseSize),
+                        ),
                       ),
                     ),
               ] else if (translated != null) ...[
                 for (final line in translated.lines)
-                  _verseLine(line, proseSize, italic: false),
+                  copyUnit(
+                    text: line.text,
+                    label: unitLabel,
+                    child: _verseLine(line, proseSize, italic: false),
+                  ),
               ] else if (text.isNotEmpty && verses) ...[
                 for (final line in _verseLines(
                   widget.item.kind == DevotionalKind.quran
@@ -973,18 +970,26 @@ class _TextScreenState extends State<TextScreen> {
                   text,
                   numbered: widget.item.kind == DevotionalKind.quran,
                 ))
-                  _verseLine(line, proseSize, italic: true),
+                  copyUnit(
+                    text: line.text,
+                    label: unitLabel,
+                    child: _verseLine(line, proseSize, italic: true),
+                  ),
               ] else if (verseBody.isNotEmpty) ...[
                 for (final paragraph in _paragraphs(verseBody))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      paragraph,
-                      textAlign: TextAlign.start,
-                      style: siteText(
-                        color: context.site.ink,
-                        fontSize: proseSize,
-                        lineHeight: proseSize * 1.4,
+                  copyUnit(
+                    text: paragraph,
+                    label: 'ce paragraphe',
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        paragraph,
+                        textAlign: TextAlign.start,
+                        style: siteText(
+                          color: context.site.ink,
+                          fontSize: proseSize,
+                          lineHeight: proseSize * 1.4,
+                        ),
                       ),
                     ),
                   ),
@@ -1124,8 +1129,11 @@ class _TextScreenState extends State<TextScreen> {
     }
     return ColoredBox(
       color: context.site.canvas,
-      child: SelectionArea(
-        contextMenuBuilder: _selectionMenu,
+      child: HoldToCopy(
+        allText: [
+          preamble,
+          ...blocks,
+        ].where((part) => part.isNotEmpty).join('\n\n'),
         child: SingleChildScrollView(
           key: const Key('jawshan-reading'),
           controller: _scrolls[value.index],
@@ -1200,7 +1208,12 @@ class _TextScreenState extends State<TextScreen> {
                     _jawshanKeys[value.index],
                     gujaratiTitle: subtitles?[i],
                   ),
-                  ..._jawshanBody(blocks[i], headerSize, value),
+                  for (final part in _jawshanBody(blocks[i], headerSize, value))
+                    copyUnit(
+                      text: blocks[i],
+                      label: 'cette partie',
+                      child: part,
+                    ),
                 ],
                 // Le refrain final du PDF gujarati, après la centième partie.
                 if (gujaratiClosing.isNotEmpty) ...[
@@ -1940,6 +1953,10 @@ List<Widget> _flowChunks(
   double bottom = 0,
 }) {
   final visual = _cachedQuranLines(lines, style, scaler, maxWidth);
+  final units = quranRunUnits(
+    lines: [for (final line in lines) (text: line.text, number: line.number)],
+    visual: visual,
+  );
   return [
     for (var start = 0; start < visual.length; start += _linesPerChunk)
       Padding(
@@ -1961,9 +1978,51 @@ List<Widget> _flowChunks(
           style: style,
           scaler: scaler,
           maxWidth: maxWidth,
+          units: units.sublist(
+            start,
+            math.min(start + _linesPerChunk, units.length),
+          ),
         ),
       ),
   ];
+}
+
+/// Ce que l’appui long copie pour chaque groupe de mots des lignes [visual] :
+/// le verset entier auquel il appartient, ou tout le bloc quand ses lignes
+/// n’ont pas de numéro (un doua d’un seul tenant).
+///
+/// Un verset coupé sur deux lignes ne porte son numéro qu’à la fin : les
+/// mots qui le précèdent appartiennent au prochain numéro rencontré.
+@visibleForTesting
+List<List<CopyUnit?>> quranRunUnits({
+  required List<({String text, int? number})> lines,
+  required List<({List<({String text, int? number})> runs, bool fill})> visual,
+}) {
+  final verses = <int, String>{
+    for (final line in lines)
+      if (line.number != null) line.number!: line.text,
+  };
+  final whole = verses.isEmpty
+      ? lines.map((line) => line.text).join('\n').trim()
+      : '';
+  final units = [
+    for (final line in visual)
+      List<CopyUnit?>.filled(line.runs.length, null),
+  ];
+  int? next;
+  for (var i = visual.length - 1; i >= 0; i--) {
+    final runs = visual[i].runs;
+    for (var j = runs.length - 1; j >= 0; j--) {
+      next = runs[j].number ?? next;
+      final verse = next == null ? null : verses[next];
+      if (verse != null) {
+        units[i][j] = CopyUnit(text: verse, label: 'ce verset');
+      } else if (whole.isNotEmpty) {
+        units[i][j] = CopyUnit(text: whole, label: 'ce paragraphe');
+      }
+    }
+  }
+  return units;
 }
 
 typedef _VisualLine = ({List<({String text, int? number})> runs, bool fill});
@@ -2092,6 +2151,7 @@ class _QuranLines extends StatelessWidget {
     required this.style,
     required this.scaler,
     required this.maxWidth,
+    this.units = const [],
   });
 
   final List<_VisualLine> lines;
@@ -2099,6 +2159,10 @@ class _QuranLines extends StatelessWidget {
   final TextStyle style;
   final TextScaler scaler;
   final double maxWidth;
+
+  /// Pour chaque ligne, ce que l’appui long copie sur chacun de ses groupes
+  /// de mots (voir [quranRunUnits]).
+  final List<List<CopyUnit?>> units;
 
   @override
   Widget build(BuildContext context) {
@@ -2114,6 +2178,7 @@ class _QuranLines extends StatelessWidget {
             scaler: scaler,
             maxWidth: maxWidth,
             index: first + i,
+            units: i < units.length ? units[i] : const [],
           ),
       ],
     );
@@ -2128,6 +2193,7 @@ class _QuranVisualLine extends StatelessWidget {
     required this.scaler,
     required this.maxWidth,
     required this.index,
+    this.units = const [],
   });
 
   final List<({String text, int? number})> runs;
@@ -2136,6 +2202,15 @@ class _QuranVisualLine extends StatelessWidget {
   final TextScaler scaler;
   final double maxWidth;
   final int index;
+  final List<CopyUnit?> units;
+
+  /// [child] fait partie du groupe de mots [run] : l’appui long copie son
+  /// verset.
+  Widget _copyable(int run, Widget child) {
+    final unit = run < units.length ? units[run] : null;
+    if (unit == null) return child;
+    return copyUnit(text: unit.text, label: unit.label, child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2190,8 +2265,11 @@ class _QuranVisualLine extends StatelessWidget {
         for (var i = 0; i < runs.length; i++) ...[
           if (i > 0) SizedBox(width: _measureQuran(' ', style, scaler)),
           if (runs[i].text.isNotEmpty)
-            _arabicWord(runs[i].text, number: runs[i].number),
-          if (runs[i].number != null) _badge(runs[i].number!),
+            _copyable(
+              i,
+              _arabicWord(runs[i].text, number: runs[i].number),
+            ),
+          if (runs[i].number != null) _copyable(i, _badge(runs[i].number!)),
         ],
       ],
     );
@@ -2200,7 +2278,7 @@ class _QuranVisualLine extends StatelessWidget {
   /// Ligne coupée : les mots se répartissent jusqu’au bord gauche.
   List<Widget> _justifiedGlyphs() {
     final glyphs = <Widget>[];
-    for (final run in runs) {
+    for (final (index, run) in runs.indexed) {
       final words = run.text
           .split(RegExp(r'\s+'))
           .where((word) => word.isNotEmpty)
@@ -2209,19 +2287,24 @@ class _QuranVisualLine extends StatelessWidget {
         final last = i == words.length - 1;
         final word = _arabicWord(words[i], number: last ? run.number : null);
         if (!last || run.number == null) {
-          glyphs.add(word);
+          glyphs.add(_copyable(index, word));
           continue;
         }
         glyphs.add(
-          Row(
-            textDirection: TextDirection.rtl,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [word, _badge(run.number!)],
+          _copyable(
+            index,
+            Row(
+              textDirection: TextDirection.rtl,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [word, _badge(run.number!)],
+            ),
           ),
         );
       }
-      if (words.isEmpty && run.number != null) glyphs.add(_badge(run.number!));
+      if (words.isEmpty && run.number != null) {
+        glyphs.add(_copyable(index, _badge(run.number!)));
+      }
     }
     return glyphs;
   }

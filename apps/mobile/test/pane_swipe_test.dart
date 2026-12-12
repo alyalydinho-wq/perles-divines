@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perles_divines/features/catalog/text_screen.dart';
 import 'package:perles_divines/features/duas/dua.dart';
@@ -234,18 +235,79 @@ void main() {
     expect(find.text(_french), findsNothing);
   });
 
-  testWidgets('le menu de sélection ne propose que la copie', (tester) async {
+  Future<void> holdOn(
+    WidgetTester tester,
+    Finder target,
+    Duration held, {
+    Offset move = Offset.zero,
+  }) async {
+    final gesture = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(held);
+    if (move != Offset.zero) await gesture.moveBy(move);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('un appui long et immobile propose de copier', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Traduction'));
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text(_french));
-    await tester.pumpAndSettle();
-    expect(find.text('Copier'), findsOneWidget);
-    expect(find.text('Tout sélectionner'), findsOneWidget);
-    expect(find.text('Copy'), findsNothing);
+    await holdOn(tester, find.text(_french), const Duration(seconds: 1));
+    expect(find.text('Copier ce paragraphe'), findsOneWidget);
+    expect(find.text('Copier tout le texte'), findsOneWidget);
+    // Plus de sélection de texte ni de son menu.
+    expect(find.text('Tout sélectionner'), findsNothing);
     expect(find.text('Select all'), findsNothing);
-    expect(find.text('Share'), findsNothing);
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.text('Copier ce paragraphe'));
+    await tester.pumpAndSettle();
+    expect(copied, _french);
+    expect(find.text('Copié'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('un appui court, trop long ou qui bouge n’ouvre rien', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Traduction'));
+    await tester.pumpAndSettle();
+
+    // Un simple toucher.
+    await holdOn(tester, find.text(_french), const Duration(milliseconds: 300));
+    expect(find.text('Copier tout le texte'), findsNothing);
+
+    // Le doigt reste posé pour lire.
+    await holdOn(tester, find.text(_french), const Duration(seconds: 4));
+    expect(find.text('Copier tout le texte'), findsNothing);
+
+    // Le doigt glisse : c’est un défilement.
+    await holdOn(
+      tester,
+      find.text(_french),
+      const Duration(seconds: 1),
+      move: const Offset(0, 40),
+    );
+    expect(find.text('Copier tout le texte'), findsNothing);
   });
 }

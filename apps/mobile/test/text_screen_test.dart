@@ -31,6 +31,35 @@ void main() {
     expect(lines.last.runs.any((run) => run.number == 73), isTrue);
   });
 
+  test('l’appui long copie le verset entier, même coupé sur deux lignes', () {
+    final units = quranRunUnits(
+      lines: [(text: 'أ ب', number: 1), (text: 'ج د', number: 2)],
+      visual: [
+        (
+          runs: [(text: 'أ ب', number: 1), (text: 'ج', number: null)],
+          fill: true,
+        ),
+        (runs: [(text: 'د', number: 2)], fill: false),
+      ],
+    );
+    expect(units[0][0]!.text, 'أ ب');
+    expect(units[0][0]!.label, 'ce verset');
+    expect(units[0][1]!.text, 'ج د');
+    expect(units[1][0]!.text, 'ج د');
+  });
+
+  test('un doua sans numéros se copie en entier', () {
+    final units = quranRunUnits(
+      lines: [(text: 'أ ب ج', number: null)],
+      visual: [
+        (runs: [(text: 'أ ب', number: null)], fill: true),
+        (runs: [(text: 'ج', number: null)], fill: false),
+      ],
+    );
+    expect(units[0][0]!.text, 'أ ب ج');
+    expect(units[1][0]!.label, 'ce paragraphe');
+  });
+
   test('deux versets courts restent sur la même ligne', () {
     const style = TextStyle(fontSize: 28, height: 2.06);
     final lines = layoutQuranLines(
